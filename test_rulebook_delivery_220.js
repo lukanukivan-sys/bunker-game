@@ -18,9 +18,9 @@ const index = fs.readFileSync(path.join(root, "public", "index.html"), "utf8");
 
 const delivery = validateRulebookDelivery();
 assert.deepEqual(delivery.errors, [], delivery.errors.join("\n"));
-assert.equal(runtime.rulebookVersion, "0.8.0-rc.1");
+assert.equal(runtime.rulebookVersion, "0.8.0-rc.2");
 assert.equal(model.versionHistory.current.rulebookVersion, runtime.rulebookVersion);
-assert.equal(model.ruleChanges.entries.length, 7);
+assert.equal(model.ruleChanges.entries.length, 8);
 assert(model.ruleChanges.entries.some((entry) => entry.id === "simple-classic-chronological-reveals" && entry.pages.includes("classic-mode")));
 assert(model.ruleChanges.entries.some((entry) => entry.id === "vote-draft-confirmation" && entry.pages.includes("voting")));
 
@@ -31,11 +31,11 @@ assert(changesHtml.includes('data-rulebook-go="session-recovery"'));
 
 const editionHtml = renderer.renderPage(model, model.getPage("edition-version")).html;
 assert(editionHtml.includes("rulebook-edition-grid"));
-assert(editionHtml.includes("0.8.0-rc.1"));
+assert(editionHtml.includes("0.8.0-rc.2"));
 assert(editionHtml.includes(runtime.contentDigest.slice(0, 12)));
 
 assert(index.includes("rulebook/data/rulebook-fallback.js?stage=36-40"));
-assert(shell.includes("measurePagePresentation"));
+assert(shell.includes("paginationApi.paginateRenderedPage"));
 assert(shell.includes("rulebook-turn-reveal"));
 assert(shell.includes("Stable pages are updated only after the moving sheet has completed"));
 assert(!shell.includes("state.audio.play(turnCue(plan))"));

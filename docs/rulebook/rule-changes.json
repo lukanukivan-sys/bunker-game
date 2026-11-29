@@ -1,8 +1,16 @@
 {
   "schema": "rulebook-changelog-v1",
   "productVersion": "1.2.11",
-  "rulebookVersion": "0.8.0-rc.1",
+  "rulebookVersion": "0.8.0-rc.2",
   "entries": [
+    {
+      "id": "book-classic-edition",
+      "date": "2026-11-29",
+      "type": "interface",
+      "title": "Книга правил починається з простої класики",
+      "summary": "Нова палітурка, швидкий старт і чотири кроки без кризи. Довгі тексти продовжуються на наступних аркушах без прокручування. Оновлено вступ і відповіді про вільне розкриття та порядок фактів; пошук, закладки й інші режими збережено.",
+      "pages": ["quick-overview", "round-cycle", "faq-first-game", "edition-version"]
+    },
     {
       "id": "simple-classic-chronological-reveals",
       "date": "2026-11-29",

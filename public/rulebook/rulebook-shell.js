@@ -6,6 +6,7 @@
     model: root?.SkhovyshcheRulebookModel || (typeof module === "object" && module.exports ? require("./rulebook-model") : null),
     layout: root?.SkhovyshcheRulebookLayout || (typeof module === "object" && module.exports ? require("./page-layout") : null),
     pageTurn: root?.SkhovyshcheRulebookPageTurn || (typeof module === "object" && module.exports ? require("./page-turn") : null),
+    pagination: root?.SkhovyshcheRulebookPagination || (typeof module === "object" && module.exports ? require("./page-pagination") : null),
     renderer: root?.SkhovyshcheRulebookRenderer || (typeof module === "object" && module.exports ? require("./rulebook-renderer") : null),
     search: root?.SkhovyshcheRulebookSearch || (typeof module === "object" && module.exports ? require("./rulebook-search") : null),
     library: root?.SkhovyshcheRulebookLibrary || (typeof module === "object" && module.exports ? require("./rulebook-library") : null),
@@ -33,6 +34,7 @@
     const modelApi = requiredDependency("model");
     const layoutApi = requiredDependency("layout");
     const turnApi = requiredDependency("pageTurn");
+    const paginationApi = requiredDependency("pagination");
     const renderer = requiredDependency("renderer");
     const searchApi = requiredDependency("search");
     const libraryApi = requiredDependency("library");
@@ -84,7 +86,14 @@
       feedback: feedbackApi.createRulebookFeedback({ storage: windowRef.localStorage || null }),
       renderCache: new Map(),
       reading: { textScale: 1, lineHeight: "comfortable", contrast: "normal", motion: "full", showHints: true },
+      // currentPageId is the canonical (stable) page; currentLeaf is the physical leaf inside the
+      // presentation-only book built by pagination. leafFraction keeps the reading position across rebuilds.
       currentPageId: config.DEFAULTS.pageId,
+      currentLeaf: null,
+      leafFraction: 0,
+      book: null,
+      leafBookKey: null,
+      bookCache: new Map(),
       motionMode: config.DEFAULTS.motion,
       open: false,
       turning: false,
@@ -94,6 +103,8 @@
       resizeTimer: null,
       searchTimer: null,
       drawerMode: null,
+      examplePageId: null,
+      exampleOpener: null,
       searchQuery: "",
       filters: { audience: "all", mode: "all" },
       lastRecordedPageId: null
@@ -235,60 +246,213 @@
       return `${audienceLabels[state.filters.audience] || state.filters.audience} · ${modeLabels[state.filters.mode] || state.filters.mode}`;
     }
 
-    function buildPage(pageNumber, slot) {
-      const page = state.model.getPage(pageNumber);
+    // ---- Overflow pagination -------------------------------------------------------------------------
+    // Canonical pages (state.model) stay the source of truth for ids, contents, search and bookmarks.
+    // For display they are split into physical leaves measured against the real page size. The leaf
+    // "book" is presentation-only and is rebuilt (and cached) whenever size or reading settings change.
+
+    const VISUAL_MIN_PAGE_HEIGHT = 520;
+    const MIN_MEASURABLE_PX = 160;
+    const BOOK_CACHE_LIMIT = 5;
+    const COVER_TEMPLATES = Object.freeze(["cover", "back-cover"]);
+
+    function filterNoteHtml() {
+      return `<div class="rulebook-filter-note">${renderer.escapeHtml(`Ця сторінка не входить у поточний фільтр: ${filterSummary()}.`)}</div>`;
+    }
+
+    function sourceHtmlFor(page) {
       const rendered = renderedPage(page);
-      const matches = pageMatchesFilters(page);
-      slot.dataset.pageId = page.id;
-      slot.dataset.pageNumber = String(page.number);
-      slot.dataset.template = page.template;
-      slot.dataset.status = page.status;
-      slot.dataset.filterMatch = matches ? "true" : "false";
-      slot.setAttribute("aria-label", `Сторінка ${page.number + 1}: ${rendered.title}`);
+      if (COVER_TEMPLATES.includes(page.template) || pageMatchesFilters(page)) return rendered.html;
+      return rendered.html.replace(/(<div class="rulebook-page-body[^"]*">)/u, (match) => match + filterNoteHtml());
+    }
+
+    function createPaginationProbe(width, height, visuals) {
+      const probe = documentRef.createElement("article");
+      probe.className = "rulebook-page rulebook-transition-probe rulebook-pagination-probe";
+      probe.setAttribute("aria-hidden", "true");
+      probe.dataset.fit = "normal";
+      probe.dataset.visuals = visuals;
+      Object.assign(probe.style, {
+        position: "absolute",
+        left: "-100000px",
+        top: "0",
+        // Turn faces sit inside a 1px bordered sheet, so leave 2px of slack for identical results.
+        width: `${Math.max(1, width - 2)}px`,
+        height: `${Math.max(1, height - 2)}px`,
+        margin: "0",
+        visibility: "hidden",
+        pointerEvents: "none",
+        contain: "layout style"
+      });
+      elements.viewport.appendChild(probe);
+      return probe;
+    }
+
+    function paginationKey(layout, width, height, visuals) {
+      return [
+        `${width}x${height}`,
+        `s${state.reading.textScale}`,
+        state.reading.lineHeight,
+        state.reading.showHints ? "hints" : "nohints",
+        `f${state.filters.audience}/${state.filters.mode}`,
+        `v${layout.visiblePages}`,
+        visuals
+      ].join("|");
+    }
+
+    function buildBook(layout, width, height, measurable, key, visuals) {
+      const probe = measurable ? createPaginationProbe(width, height, visuals) : null;
+      const entries = [];
+      try {
+        for (const page of state.model.pages) {
+          const rendered = renderedPage(page);
+          const cover = COVER_TEMPLATES.includes(page.template);
+          const base = {
+            sourcePageId: page.id,
+            sourceNumber: page.number,
+            template: page.template || "standard",
+            status: page.status || "canonical",
+            filterMatch: pageMatchesFilters(page),
+            title: rendered.title,
+            kind: "page"
+          };
+          const html = sourceHtmlFor(page);
+          if (cover || !probe) {
+            entries.push({ ...base, part: 0, parts: 1, overflow: false, html });
+            continue;
+          }
+          probe.dataset.template = base.template;
+          probe.dataset.pageId = page.id;
+          const result = paginationApi.paginateRenderedPage({ probe, html });
+          result.parts.forEach((_, part) => {
+            entries.push({
+              ...base,
+              part,
+              parts: result.parts.length,
+              overflow: result.overflow.includes(part),
+              render: (leafNumber) => paginationApi.assembleLeafHtml(result, part, leafNumber)
+            });
+          });
+        }
+      } finally {
+        probe?.remove();
+      }
+      // In a two-page spread layout the back cover must land on the right-hand page.
+      if (Number(layout.visiblePages) === 2 && entries.length % 2 === 1) {
+        const last = entries.at(-1);
+        const anchor = last.template === "back-cover" ? entries.at(-2) : last;
+        const blank = {
+          ...anchor,
+          kind: "blank",
+          template: "blank",
+          status: "reference",
+          filterMatch: true,
+          part: 0,
+          parts: 1,
+          overflow: false,
+          render: (leafNumber) => `<div class="rulebook-page-body rulebook-template-blank"><p>Цю сторінку залишено порожньою навмисно.</p></div><footer class="rulebook-page-footer"><span></span><b>${leafNumber}</b></footer>`
+        };
+        entries.splice(last.template === "back-cover" ? entries.length - 1 : entries.length, 0, blank);
+      }
+      const leafBook = paginationApi.createLeafBook(entries);
+      return { key, visuals, measured: measurable, model: leafBook, pageCount: leafBook.pageCount };
+    }
+
+    function ensureBook(layout = state.layout) {
+      const width = elements.left.offsetWidth;
+      const height = elements.left.offsetHeight;
+      const measurable = width >= MIN_MEASURABLE_PX && height >= MIN_MEASURABLE_PX;
+      const visuals = height < VISUAL_MIN_PAGE_HEIGHT ? "text" : "full";
+      const key = measurable ? paginationKey(layout, width, height, visuals) : `unmeasured|v${layout.visiblePages}|${state.filters.audience}/${state.filters.mode}`;
+      if (measurable && state.bookCache.has(key)) {
+        const cached = state.bookCache.get(key);
+        state.bookCache.delete(key);
+        state.bookCache.set(key, cached);
+        state.book = cached;
+        return cached;
+      }
+      // Hidden or zero-sized dialogs cannot be measured: show one unsplit leaf per page and do not cache it.
+      const book = buildBook(layout, width, height, measurable, key, visuals);
+      if (measurable) {
+        state.bookCache.set(key, book);
+        while (state.bookCache.size > BOOK_CACHE_LIMIT) state.bookCache.delete(state.bookCache.keys().next().value);
+      }
+      state.book = book;
+      return book;
+    }
+
+    function syncCurrentLeaf(book) {
+      const page = state.model.getPage(state.currentPageId) || state.model.pages[0];
+      let leaf = Number.isInteger(state.currentLeaf) && state.leafBookKey === book.key
+        ? book.model.getPage(state.currentLeaf)
+        : null;
+      if (!leaf || leaf.sourcePageId !== page.id) {
+        leaf = book.model.leafAt(page.id, state.leafFraction) || book.model.getPage(0);
+      }
+      state.currentLeaf = leaf.number;
+      state.leafBookKey = book.key;
+      state.currentPageId = leaf.sourcePageId;
+      state.leafFraction = leaf.parts > 1 ? leaf.part / leaf.parts : 0;
+      return leaf;
+    }
+
+    // Direct jumps always land on the first leaf of the target page.
+    function resetLeafPosition() {
+      state.currentLeaf = null;
+      state.leafFraction = 0;
+    }
+
+    function currentBook() {
+      const layout = selectCurrentLayout();
+      const book = ensureBook(layout);
+      return { layout, book, leaf: syncCurrentLeaf(book) };
+    }
+
+    function physicalPageNumber(pageOrId) {
+      const id = typeof pageOrId === "string" ? pageOrId : pageOrId?.id;
+      const leaf = state.book?.model.firstLeafOf(id);
+      if (leaf) return leaf.number + 1;
+      return Number(typeof pageOrId === "string" ? state.model?.getPage(pageOrId)?.number : pageOrId?.number) + 1;
+    }
+
+    function applyLeafPresentation(node, leaf, book = state.book) {
+      node.dataset.pageId = leaf.sourcePageId;
+      node.dataset.pageNumber = String(leaf.sourceNumber);
+      node.dataset.leafNumber = String(leaf.number);
+      node.dataset.leafPart = String(leaf.part + 1);
+      node.dataset.leafParts = String(leaf.parts);
+      node.dataset.template = leaf.template;
+      node.dataset.status = leaf.status;
+      node.dataset.filterMatch = leaf.filterMatch ? "true" : "false";
+      node.dataset.fit = "normal";
+      node.dataset.visuals = book?.visuals || "full";
+      node.removeAttribute("data-fit-overflow");
+      if (leaf.overflow) node.dataset.leafOverflow = "true";
+      else node.removeAttribute("data-leaf-overflow");
+    }
+
+    function buildPage(leafNumber, slot) {
+      const leaf = state.book.model.getPage(leafNumber);
+      applyLeafPresentation(slot, leaf);
+      const continuation = leaf.parts > 1 ? ` (${paginationApi.continuationLabel(leaf.part, leaf.parts)})` : "";
+      slot.setAttribute("aria-label", `Сторінка ${leaf.number + 1}: ${leaf.title}${continuation}`);
       slot.setAttribute("role", "document");
       slot.tabIndex = 0;
-      slot.innerHTML = rendered.html;
-      if (!matches && !["cover", "back-cover"].includes(page.template)) {
-        const note = documentRef.createElement("div");
-        note.className = "rulebook-filter-note";
-        note.textContent = `Ця сторінка не входить у поточний фільтр: ${filterSummary()}.`;
-        slot.prepend(note);
-      }
-      for (const image of slot.querySelectorAll("img")) {
-        if (!image.complete) image.addEventListener("load", () => fitPageToFrame(slot, state.layout), { once: true });
-      }
-      return { page, rendered };
+      slot.innerHTML = leaf.html;
+      return { leaf, title: leaf.title };
     }
 
-    const PAGE_FIT_LEVELS = Object.freeze(["normal", "compact", "dense", "tight"]);
-
-    function pageOverflows(slot) {
-      if (!slot || slot.classList.contains("hidden")) return false;
-      return slot.scrollHeight > slot.clientHeight + 2;
-    }
-
-    function fitPageToFrame(slot, layout = state.layout) {
+    // Pages never shrink or scroll any more; this only normalises presentation attributes.
+    function fitPageToFrame(slot) {
       if (!slot) return "normal";
       slot.removeAttribute("data-fit-overflow");
       slot.dataset.fit = "normal";
-      const template = slot.dataset.template;
-      if (["cover", "back-cover"].includes(template)) return "normal";
-      if (layout?.id === "single-page-scroll") {
-        slot.dataset.fit = "scroll";
-        return "scroll";
-      }
-      for (const level of PAGE_FIT_LEVELS) {
-        slot.dataset.fit = level;
-        void slot.offsetHeight;
-        if (!pageOverflows(slot)) return level;
-      }
-      slot.dataset.fitOverflow = "true";
-      return "tight";
+      return "normal";
     }
 
-    function fitVisiblePages(layout = state.layout) {
-      const levels = [fitPageToFrame(elements.left, layout)];
-      if (!elements.right.classList.contains("hidden")) levels.push(fitPageToFrame(elements.right, layout));
+    function fitVisiblePages() {
+      const levels = [fitPageToFrame(elements.left)];
+      if (!elements.right.classList.contains("hidden")) levels.push(fitPageToFrame(elements.right));
       elements.viewport.dataset.pageFit = levels.join("+");
       return levels;
     }
@@ -340,10 +504,8 @@
 
     function render() {
       if (!state.model) return;
-      const layout = selectCurrentLayout();
-      const current = state.model.getPage(state.currentPageId) || state.model.pages[0];
-      state.currentPageId = current.id;
-      const visible = layoutApi.visiblePageNumbers(state.model, current.number, layout);
+      const { layout, book, leaf: current } = currentBook();
+      const visible = layoutApi.visiblePageNumbers(book.model, current.number, layout);
       const first = buildPage(visible[0], elements.left);
       if (visible.length > 1) {
         buildPage(visible[1], elements.right);
@@ -357,14 +519,14 @@
       elements.right.toggleAttribute("aria-current", false);
       elements.viewport.dataset.visiblePages = String(visible.length);
       fitVisiblePages(layout);
-      elements.title.textContent = first.rendered.title;
+      elements.title.textContent = first.title;
       const start = visible[0] + 1;
       const end = visible.at(-1) + 1;
       elements.counter.textContent = visible.length > 1
-        ? `${start}–${end} / ${state.model.pageCount}`
-        : `${start} / ${state.model.pageCount}`;
+        ? `${start}–${end} / ${book.pageCount}`
+        : `${start} / ${book.pageCount}`;
       elements.previous.disabled = visible[0] <= 0;
-      elements.next.disabled = visible.at(-1) >= state.model.pageCount - 1;
+      elements.next.disabled = visible.at(-1) >= book.pageCount - 1;
       elements.previousEdge.disabled = elements.previous.disabled;
       elements.nextEdge.disabled = elements.next.disabled;
       const storageKey = state.bundle.ux?.navigation?.storageKey;
@@ -372,8 +534,14 @@
       recordCurrentPage();
       updateBookmarkButton();
       if (state.drawerMode) renderDrawerContent(state.drawerMode);
-      if (state.bundle.ux?.focus?.announcePageChanges) announce(`${first.rendered.title}. ${elements.counter.textContent}`);
-      dispatch("pageChange", { pageId: state.currentPageId, visiblePages: visible, title: first.rendered.title });
+      if (state.bundle.ux?.focus?.announcePageChanges) announce(`${first.title}. ${elements.counter.textContent}`);
+      dispatch("pageChange", {
+        pageId: state.currentPageId,
+        visiblePages: visible,
+        title: first.title,
+        leaf: current.number,
+        leafCount: book.pageCount
+      });
     }
 
     function renderFatalError(error) {
@@ -428,7 +596,7 @@
       if (page.id === state.currentPageId) button.setAttribute("aria-current", "page");
       const copy = makeElement("span", "rulebook-drawer-page-copy");
       copy.append(makeElement("b", "", renderer.pageTitle(state.model, page)));
-      copy.append(makeElement("small", "", `Сторінка ${page.number + 1}`));
+      copy.append(makeElement("small", "", `Сторінка ${physicalPageNumber(page)}`));
       button.append(copy);
       return button;
     }
@@ -526,7 +694,7 @@
         const header = makeElement("span", "rulebook-search-result-head");
         const title = makeElement("b");
         appendHighlightedText(title, result.title, query);
-        header.append(title, makeElement("small", "", `${result.chapterTitle} · с. ${result.pageNumber + 1}`));
+        header.append(title, makeElement("small", "", `${result.chapterTitle} · с. ${physicalPageNumber(result.pageId)}`));
         const snippet = makeElement("span", "rulebook-search-snippet");
         appendHighlightedText(snippet, result.snippet, query);
         button.append(header, snippet);
@@ -718,6 +886,13 @@
       else if (mode === "library") renderLibraryDrawer();
       else if (mode === "settings") renderReadingSettingsDrawer();
       else if (mode === "audio") renderAudioDrawer();
+      else if (mode === "example") {
+        elements.drawerTitle.textContent = "Навчальний приклад";
+        const page = state.model.getPage(state.examplePageId);
+        const panel = makeElement("div", "rulebook-example-drawer");
+        panel.innerHTML = renderer.renderInteractiveExample(page);
+        elements.drawerContent.append(panel);
+      }
     }
 
     function openDrawer(mode) {
@@ -749,6 +924,7 @@
       updateDrawerButtons();
       if (restoreFocus) {
         const button = previousMode === "contents" ? elements.contentsButton
+          : previousMode === "example" ? (state.exampleOpener?.isConnected ? state.exampleOpener : elements.left)
           : previousMode === "filters" ? elements.filterButton
           : previousMode === "search" ? elements.searchButton
             : previousMode === "library" ? elements.libraryButton
@@ -767,7 +943,9 @@
       documentRef.body.classList.add("rulebook-open");
       try {
         await ensureReady();
-        const requested = pageId && state.model.getPage(pageId) ? pageId : state.currentPageId;
+        const explicit = Boolean(pageId && state.model.getPage(pageId));
+        const requested = explicit ? pageId : state.currentPageId;
+        if (explicit || requested !== state.currentPageId) resetLeafPosition();
         state.currentPageId = requested;
         render();
         state.audio.play("open");
@@ -799,18 +977,14 @@
       "data-status",
       "data-page-id",
       "data-page-number",
+      "data-leaf-number",
+      "data-leaf-part",
+      "data-leaf-parts",
       "data-filter-match",
       "data-fit",
-      "data-fit-overflow"
+      "data-fit-overflow",
+      "data-visuals"
     ]);
-
-    function applyPageIdentity(node, page) {
-      node.dataset.pageId = page.id;
-      node.dataset.pageNumber = String(page.number);
-      node.dataset.template = page.template || "standard";
-      node.dataset.status = page.status || "canonical";
-      node.dataset.filterMatch = pageMatchesFilters(page) ? "true" : "false";
-    }
 
     function copyPagePresentation(source, target) {
       for (const name of TURN_PRESENTATION_ATTRIBUTES) {
@@ -819,48 +993,19 @@
       }
     }
 
-    function measurePagePresentation(page, referenceSlot) {
-      const probe = documentRef.createElement("article");
-      probe.className = "rulebook-page rulebook-transition-probe";
-      applyPageIdentity(probe, page);
-      probe.innerHTML = renderedPage(page).html;
-      const bounds = referenceSlot.getBoundingClientRect();
-      Object.assign(probe.style, {
-        position: "absolute",
-        left: "-100000px",
-        top: "0",
-        width: `${Math.max(1, bounds.width || referenceSlot.clientWidth)}px`,
-        height: `${Math.max(1, bounds.height || referenceSlot.clientHeight)}px`,
-        visibility: "hidden",
-        pointerEvents: "none",
-        contain: "layout style paint"
-      });
-      elements.viewport.appendChild(probe);
-      fitPageToFrame(probe, state.layout);
-      const attributes = {};
-      for (const name of TURN_PRESENTATION_ATTRIBUTES) {
-        if (probe.hasAttribute(name)) attributes[name] = probe.getAttribute(name);
-      }
-      probe.remove();
-      return attributes;
-    }
-
-    function makeTurnSnapshot(page, className, referenceSlot, sourceSlot = null) {
+    // Leaves are already measured and split, so a snapshot is simply the exact leaf fragment plus its
+    // presentation attributes: no re-measuring (and no flash of the full source page) during a turn.
+    function makeTurnSnapshot(leaf, className, sourceSlot = null) {
       const node = documentRef.createElement("article");
       node.className = className;
-      node.innerHTML = renderedPage(page).html;
-      applyPageIdentity(node, page);
-      if (sourceSlot) {
-        copyPagePresentation(sourceSlot, node);
-      } else {
-        const measured = measurePagePresentation(page, referenceSlot);
-        for (const [name, value] of Object.entries(measured)) node.setAttribute(name, value);
-      }
+      node.innerHTML = sourceSlot ? sourceSlot.innerHTML : leaf.html;
+      applyLeafPresentation(node, leaf);
+      if (sourceSlot) copyPagePresentation(sourceSlot, node);
       node.setAttribute("aria-hidden", "true");
       return node;
     }
 
-    function makeTurnLayers(plan, duration) {
+    function makeTurnLayers(plan, duration, leafModel) {
       const isSingle = plan.sheetSide === "single";
       const sourceSlot = plan.sheetSide === "right" ? elements.right : elements.left;
       const holdSlot = plan.direction === "forward" ? elements.left : elements.right;
@@ -870,9 +1015,9 @@
       const revealPageNumber = isSingle
         ? plan.after[0]
         : (plan.direction === "forward" ? plan.after.at(-1) : plan.after[0]);
-      const sourcePage = state.model.getPage(plan.sourcePageNumber);
-      const backPage = state.model.getPage(backPageNumber);
-      const revealPage = state.model.getPage(revealPageNumber);
+      const sourcePage = leafModel.getPage(plan.sourcePageNumber);
+      const backPage = leafModel.getPage(backPageNumber);
+      const revealPage = leafModel.getPage(revealPageNumber);
 
       const sheet = documentRef.createElement("article");
       sheet.className = `rulebook-turn-sheet rulebook-turn-${plan.direction} rulebook-turn-${plan.sheetSide}`;
@@ -884,30 +1029,26 @@
       const front = makeTurnSnapshot(
         sourcePage,
         "rulebook-turn-face rulebook-turn-face-front",
-        sourceSlot,
         sourceSlot
       );
       const back = makeTurnSnapshot(
         backPage,
-        "rulebook-turn-face rulebook-turn-face-back",
-        sourceSlot
+        "rulebook-turn-face rulebook-turn-face-back"
       );
       sheet.append(front, back);
 
       const reveal = makeTurnSnapshot(
         revealPage,
-        `rulebook-turn-reveal rulebook-turn-reveal-${plan.sheetSide === "single" ? "single" : plan.sheetSide}`,
-        sourceSlot
+        `rulebook-turn-reveal rulebook-turn-reveal-${plan.sheetSide === "single" ? "single" : plan.sheetSide}`
       );
       reveal.style.setProperty("--rulebook-active-turn-duration", `${duration}ms`);
 
       let hold = null;
       if (!isSingle) {
-        const holdPage = state.model.getPage(Number(holdSlot.dataset.pageNumber));
+        const holdPage = leafModel.getPage(Number(holdSlot.dataset.leafNumber));
         hold = makeTurnSnapshot(
           holdPage,
           `rulebook-turn-hold rulebook-turn-hold-${plan.direction === "forward" ? "left" : "right"}`,
-          holdSlot,
           holdSlot
         );
         hold.style.setProperty("--rulebook-active-turn-duration", `${duration}ms`);
@@ -936,13 +1077,21 @@
 
     async function turn(direction) {
       if (!state.model || state.turning) return false;
-      const layout = selectCurrentLayout();
-      const plan = turnApi.createTurnPlan(state.model, state.currentPageId, direction, layout);
+      const { layout, book, leaf } = currentBook();
+      const plan = turnApi.createTurnPlan(book.model, leaf.number, direction, layout);
       if (!plan.moved) return false;
+
+      // Turning walks every physical leaf; the canonical page follows the target leaf.
+      const commitTarget = () => {
+        state.currentLeaf = plan.target.number;
+        state.leafBookKey = book.key;
+        state.currentPageId = plan.target.sourcePageId;
+        state.leafFraction = plan.target.parts > 1 ? plan.target.part / plan.target.parts : 0;
+      };
 
       const duration = turnApi.animationDuration(state.bundle.ux, state.motionMode);
       if (duration <= 0) {
-        state.currentPageId = plan.target.id;
+        commitTarget();
         state.feedback.recordPageTurn();
         render();
         return true;
@@ -950,7 +1099,7 @@
 
       state.turning = true;
       elements.dialog.classList.add("is-turning");
-      const layers = makeTurnLayers(plan, duration);
+      const layers = makeTurnLayers(plan, duration, book.model);
       elements.turnLayer.append(layers.reveal);
       if (layers.hold) elements.turnLayer.append(layers.hold);
       elements.turnLayer.append(layers.sheet);
@@ -965,7 +1114,7 @@
 
         // Stable pages are updated only after the moving sheet has completed.
         // This prevents a target page from flashing through the turning layer.
-        state.currentPageId = plan.target.id;
+        commitTarget();
         state.feedback.recordPageTurn();
         render();
         await nextAnimationFrame();
@@ -982,6 +1131,7 @@
       const page = state.model.getPage(pageId);
       if (!page) return false;
       state.currentPageId = page.id;
+      resetLeafPosition();
       state.feedback.recordDirectJump();
       closeDrawer({ restoreFocus: false });
       render();
@@ -1058,6 +1208,13 @@
 
 
     function handleInteractiveExample(event) {
+      const launcher = event.target.closest("[data-rulebook-example-open]");
+      if (launcher) {
+        state.examplePageId = launcher.dataset.rulebookExampleOpen;
+        state.exampleOpener = launcher;
+        openDrawer("example");
+        return true;
+      }
       const actionButton = event.target.closest("[data-rulebook-example-action]");
       if (!actionButton) return false;
       const example = actionButton.closest("[data-rulebook-example]");
@@ -1065,16 +1222,8 @@
       const action = actionButton.dataset.rulebookExampleAction;
       const output = example.querySelector("[data-rulebook-example-output]");
       if (action === "phase") {
-        const descriptions = [
-          "Відкрийте дозволені характеристики й підтвердьте вибір.",
-          "Порівняйте відкриті дані та сформулюйте аргументи.",
-          "Ознайомтеся з проблемою й доступними рішеннями.",
-          "Проголосуйте або виконайте дію, визначену режимом.",
-          "Сервер застосовує результат і готує наступний цикл."
-        ];
-        const index = Math.max(0, Math.min(descriptions.length - 1, Number(actionButton.dataset.phaseIndex || 0)));
         example.querySelectorAll("[data-rulebook-example-action='phase']").forEach((button) => button.classList.toggle("is-active", button === actionButton));
-        if (output) output.textContent = descriptions[index];
+        if (output) output.textContent = actionButton.dataset.phaseDescription || "";
         return true;
       }
       if (action === "vote") {
@@ -1284,6 +1433,14 @@
     }
 
     bind();
+    // Web fonts change text metrics: measurements taken before they load are discarded once, then redone.
+    const fontFaces = documentRef.fonts;
+    if (fontFaces?.ready && fontFaces.status !== "loaded") {
+      fontFaces.ready.then(() => {
+        state.bookCache.clear();
+        if (state.open && state.model && !state.turning) render();
+      }).catch(() => {});
+    }
     updateAudioButton();
     updateDrawerButtons();
 
@@ -1298,6 +1455,8 @@
         motionMode: state.motionMode,
         open: state.open,
         pageCount: state.model?.pageCount || 0,
+        currentLeaf: state.currentLeaf,
+        leafCount: state.book?.pageCount || 0,
         searchQuery: state.searchQuery,
         filters: { ...state.filters },
         turning: state.turning,
@@ -1307,6 +1466,21 @@
         feedback: state.feedback.getReport(),
         pageFit: elements.viewport.dataset.pageFit || "normal"
       }),
+      getLeafMap: () => (state.book
+        ? {
+          key: state.book.key,
+          measured: state.book.measured,
+          visuals: state.book.visuals,
+          leaves: state.book.model.pages.map((leaf) => ({
+            number: leaf.number,
+            sourcePageId: leaf.sourcePageId,
+            part: leaf.part,
+            parts: leaf.parts,
+            kind: leaf.kind,
+            overflow: Boolean(leaf.overflow)
+          }))
+        }
+        : null),
       goTo,
       open,
       openDrawer,

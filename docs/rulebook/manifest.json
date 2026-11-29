@@ -1,10 +1,10 @@
 {
   "schema": "rulebook-manifest-v1",
-  "rulebookVersion": "0.8.0-rc.1",
+  "rulebookVersion": "0.8.0-rc.2",
   "productVersion": "1.2.11",
   "locale": "uk-UA",
   "title": "СХОВИЩЕ — інтерактивний довідник",
-  "subtitle": "Повні правила, контекстна допомога, інтерактивні приклади, пошук і посібник ведучого",
+  "subtitle": "Книга правил · від першої партії до складних режимів",
   "defaultAudience": "player",
   "statuses": [
     "canonical",
@@ -29,7 +29,7 @@
   "parts": [
     {
       "id": "entry",
-      "title": "Вхід до системи",
+      "title": "Перші кроки",
       "order": 1
     },
     {
@@ -135,5 +135,6 @@
     "ruleChanges": "rule-changes.json",
     "usabilityScenarios": "usability-scenarios.json",
     "humanAcceptance": "human-acceptance.json"
-  }
+  },
+  "shortTitle": "СХОВИЩЕ"
 }

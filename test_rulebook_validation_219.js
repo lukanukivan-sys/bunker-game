@@ -12,15 +12,15 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "docs", "rulebook", 
 
 const result = validateRulebookRelease();
 assert.deepEqual(result.errors, [], result.errors.join("\n"));
-assert.equal(result.stats.rulebookVersion, "0.8.0-rc.1");
+assert.equal(result.stats.rulebookVersion, "0.8.0-rc.2");
 assert.equal(result.stats.openBlockers, 8, "До механічних P0-виправлень має лишатися 8 відкритих тем");
 
 assert(css.includes("overflow: hidden;\n  padding: var(--rulebook-page-padding)"), "Базова сторінка повинна бути без внутрішнього скролу");
 assert(css.includes('.rulebook-dialog[data-layout="single-page-scroll"] .rulebook-page'), "Відсутній accessibility fallback для великого тексту");
 assert(css.includes('[data-fit="tight"]'), "Відсутній останній рівень автоматичного вміщення");
-assert(shell.includes('const PAGE_FIT_LEVELS = Object.freeze(["normal", "compact", "dense", "tight"])'));
+assert(shell.includes("paginationApi.paginateRenderedPage"), "Довгі розділи мають ділитися на аркуші");
 assert(shell.includes("fitVisiblePages(layout)"));
 assert(shell.includes('pageFit: elements.viewport.dataset.pageFit || "normal"'));
-assert.equal(manifest.rulebookVersion, "0.8.0-rc.1");
+assert.equal(manifest.rulebookVersion, "0.8.0-rc.2");
 
 console.log("1.2.11: безповзункова книжкова верстка, автоматичне вміщення та релізна валідація довідника перевірені.");

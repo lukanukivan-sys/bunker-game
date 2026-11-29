@@ -29,7 +29,7 @@ for (const marker of [
 
 for (const marker of [
   "copyPagePresentation",
-  "measurePagePresentation",
+  "paginateRenderedPage",
   "normalizeReadingSettings",
   "renderReadingSettingsDrawer",
   "ensureSearchIndex",
@@ -37,7 +37,7 @@ for (const marker of [
   "skhovyshche.rulebook.reading.v1"
 ]) assert(shell.includes(marker), `В оболонці відсутній маркер: ${marker}`);
 
-assert.equal(bundle.rulebookVersion, "0.8.0-rc.1");
+assert.equal(bundle.rulebookVersion, "0.8.0-rc.2");
 assert(bundle.chapters.reduce((sum, chapter) => sum + chapter.markdown.length, 0) > 24000, "Повний текст довідника надто короткий");
 
 for (const page of model.pages) {

@@ -51,6 +51,7 @@ body.rulebook-open {
   position: relative;
   z-index: var(--rulebook-z-book);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(var(--rulebook-book-max-width), 100%);
   height: min(var(--rulebook-book-max-height), calc(100dvh - clamp(0.5rem, 1.6vw, 1rem)));
@@ -668,8 +669,8 @@ body.rulebook-open {
   z-index: 3;
   grid-column: 2;
   background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.24), rgba(255, 255, 255, 0.08) 46%, rgba(0, 0, 0, 0.26)),
-    #4d3b28;
+    linear-gradient(90deg, rgba(0, 0, 0, 0.34), rgba(255, 255, 255, 0.07) 46%, rgba(0, 0, 0, 0.36)),
+    #1c2724;
   box-shadow: inset 0 0 0.7rem rgba(0, 0, 0, 0.48);
 }
 
@@ -697,35 +698,77 @@ body.rulebook-open {
 }
 
 .rulebook-page[data-template="cover"],
-.rulebook-page[data-template="back-cover"] {
+.rulebook-page[data-template="back-cover"],
+.rulebook-turn-hold[data-template="cover"],
+.rulebook-turn-hold[data-template="back-cover"] {
   justify-content: center;
-  background:
-    linear-gradient(135deg, rgba(255, 195, 76, 0.12), transparent 35%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 5px),
-    linear-gradient(180deg, #202b2e, #0b1113 70%);
+  background: var(--rulebook-cloth);
   color: var(--rulebook-text-main);
-  border-color: rgba(231, 170, 50, 0.35);
+  border-color: var(--rulebook-brass-soft);
+  box-shadow: var(--rulebook-shadow-page), inset 0 0 3.5rem rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+/* Fine brass-foil frame, also drawn on the page-turn faces so snapshots match. */
+.rulebook-page[data-template="cover"]::before,
+.rulebook-page[data-template="back-cover"]::before,
+.rulebook-turn-hold[data-template="cover"]::before,
+.rulebook-turn-hold[data-template="back-cover"]::before,
+.rulebook-turn-sheet[data-front-template="cover"] .rulebook-turn-face-front::before,
+.rulebook-turn-sheet[data-front-template="back-cover"] .rulebook-turn-face-front::before,
+.rulebook-turn-sheet[data-back-template="cover"] .rulebook-turn-face-back::before,
+.rulebook-turn-sheet[data-back-template="back-cover"] .rulebook-turn-face-back::before {
+  content: "";
+  position: absolute;
+  inset: clamp(0.5rem, 1.4vw, 0.9rem);
+  border: 1px solid var(--rulebook-brass-soft);
+  border-radius: 0.35rem;
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px var(--rulebook-brass-faint);
+  pointer-events: none;
 }
 
 .rulebook-cover-copy {
   display: grid;
   justify-items: center;
-  gap: 1rem;
-  max-width: 30rem;
+  gap: clamp(0.6rem, 2vh, 1rem);
+  width: 100%;
+  max-width: 28rem;
   margin: auto;
+  padding: 0 clamp(0.5rem, 2vw, 1.25rem);
   text-align: center;
 }
 
+/* Vault door built from CSS geometry: bolt ring, dial and handle cross. */
 .rulebook-cover-mark {
+  --mark-size: clamp(3.5rem, 11vh, 5rem);
+  position: relative;
   display: grid;
   place-items: center;
-  width: 5.5rem;
-  height: 5.5rem;
-  border: 1px solid rgba(255, 195, 76, 0.48);
+  flex: 0 0 auto;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  border: 1px solid var(--rulebook-brass);
   border-radius: 50%;
-  color: var(--rulebook-amber-bright);
-  font-size: 3rem;
-  box-shadow: 0 0 2.5rem rgba(231, 170, 50, 0.12);
+  background: repeating-conic-gradient(var(--rulebook-brass) 0 5deg, transparent 5deg 30deg);
+}
+
+.rulebook-cover-mark::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px solid var(--rulebook-brass);
+  border-radius: 50%;
+  background: #121c1a;
+}
+
+.rulebook-cover-mark-dial {
+  position: relative;
+  width: 46%;
+  height: 46%;
+  border: 2px solid var(--rulebook-brass);
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--rulebook-brass), var(--rulebook-brass)) center / 2px 70% no-repeat,
+    linear-gradient(var(--rulebook-brass), var(--rulebook-brass)) center / 70% 2px no-repeat;
 }
 
 .rulebook-cover-kicker,
@@ -735,40 +778,63 @@ body.rulebook-open {
 }
 
 .rulebook-cover-kicker {
-  color: var(--rulebook-amber);
+  color: var(--rulebook-brass);
   font: 700 0.78rem/1.3 var(--rulebook-font-display);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
 }
 
 .rulebook-cover-copy h2 {
-  font: 800 clamp(2.25rem, 5vw, 4.5rem)/0.96 var(--rulebook-font-display);
-  letter-spacing: 0.08em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #efe3c3;
+  font: 800 clamp(2.1rem, 9vw, 3.9rem)/1 var(--rulebook-font-display);
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
 }
 
 .rulebook-cover-copy p {
   color: var(--rulebook-text-secondary);
-  font-size: 1rem;
-  line-height: 1.6;
+  font: 400 clamp(0.95rem, 1.5vw, 1.05rem)/1.55 var(--rulebook-font-document);
 }
 
-.rulebook-cover-edition {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(231, 170, 50, 0.28);
-  color: var(--rulebook-amber-bright);
-  font: 700 0.78rem/1 var(--rulebook-font-mono);
+.rulebook-cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.rulebook-cover-copy .rulebook-cover-edition {
+  color: #8c9794;
+  font: 700 0.76rem/1.3 var(--rulebook-font-mono);
+  letter-spacing: 0.04em;
 }
 
 .rulebook-inline-action {
   appearance: none;
   min-height: 2.65rem;
   padding: 0.7rem 1rem;
-  border: 1px solid rgba(231, 170, 50, 0.52);
+  border: 1px solid var(--rulebook-brass);
   border-radius: var(--rulebook-radius-control);
-  background: rgba(231, 170, 50, 0.13);
-  color: inherit;
+  background: var(--rulebook-brass);
+  color: #17120a;
   cursor: pointer;
   font-weight: 800;
+}
+
+.rulebook-inline-action:hover {
+  background: #d8b46c;
+}
+
+.rulebook-inline-action-quiet {
+  background: transparent;
+  color: var(--rulebook-text-main);
+}
+
+.rulebook-inline-action-quiet:hover {
+  background: rgba(201, 163, 90, 0.16);
 }
 
 .rulebook-page-header {
@@ -813,6 +879,8 @@ body.rulebook-open {
   flex: 1;
   padding: 1.3rem 0;
   font: 400 clamp(0.92rem, 1.25vw, 1.04rem)/1.62 var(--rulebook-font-document);
+  hyphens: auto;
+  text-wrap: pretty;
 }
 
 .rulebook-page-body h2,
@@ -825,7 +893,17 @@ body.rulebook-open {
 }
 
 .rulebook-page-body h2 {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(107, 75, 22, 0.35);
   font-size: clamp(1.65rem, 3vw, 2.5rem);
+  letter-spacing: 0.02em;
+}
+
+.rulebook-page-body hr {
+  width: 40%;
+  margin: 1.2rem auto;
+  border: 0;
+  border-top: 1px solid rgba(107, 75, 22, 0.4);
 }
 
 .rulebook-page-body h3 {
@@ -979,10 +1057,7 @@ body.rulebook-open {
 .rulebook-turn-sheet[data-front-template="back-cover"] .rulebook-turn-face-front,
 .rulebook-turn-sheet[data-back-template="cover"] .rulebook-turn-face-back,
 .rulebook-turn-sheet[data-back-template="back-cover"] .rulebook-turn-face-back {
-  background:
-    linear-gradient(135deg, rgba(255, 195, 76, 0.12), transparent 35%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 5px),
-    linear-gradient(180deg, #202b2e, #0b1113 70%);
+  background: var(--rulebook-cloth);
   color: var(--rulebook-text-main);
 }
 
@@ -1224,7 +1299,7 @@ body.rulebook-open {
     grid-template-columns: minmax(0, 1fr);
     padding: 0.65rem;
   }
-  .rulebook-edge {
+  .rulebook-dialog .rulebook-edge {
     position: absolute;
     z-index: 8;
     top: 0.65rem;
@@ -1257,27 +1332,52 @@ body.rulebook-open {
 
 @media (max-width: 639px) {
   .rulebook-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.45rem;
   }
   .rulebook-toolbar-copy p {
     display: none;
   }
   .rulebook-toolbar-copy h2 {
-    max-width: 8rem;
+    max-width: none;
   }
   .rulebook-toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    margin-left: 0;
     gap: 0.2rem;
   }
   .rulebook-tool-button {
-    width: 2.2rem;
-    min-height: 2.2rem;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.65rem;
+    padding: 0.3rem 0;
+    gap: 0.25rem;
+    font-size: 0.6rem;
+  }
+  .rulebook-tool-button > span:last-child {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .rulebook-close-button {
+    grid-column: 2;
+    grid-row: 1;
     width: 2.35rem;
     height: 2.35rem;
   }
+  .rulebook-drawer-scrim {
+    top: 6.85rem;
+  }
   .rulebook-drawer {
-    top: var(--rulebook-toolbar-height);
+    top: 6.85rem;
     bottom: var(--rulebook-toolbar-height);
     width: 100%;
     border-left: 0;
@@ -1313,20 +1413,10 @@ body.rulebook-open {
     padding-inline: 0.5rem;
   }
   .rulebook-toolbar-copy h2 {
-    max-width: 4.5rem;
     font-size: 0.92rem;
   }
   .rulebook-toolbar-actions {
     gap: 0.12rem;
-  }
-  .rulebook-tool-button {
-    width: 2rem;
-    min-height: 2rem;
-    padding: 0.35rem;
-  }
-  .rulebook-close-button {
-    width: 2.1rem;
-    height: 2.1rem;
   }
 }
 
@@ -1527,7 +1617,8 @@ body.rulebook-open {
 .rulebook-example-tabs button,
 .rulebook-vote-demo button,
 .rulebook-example-actions button,
-.rulebook-example-reset {
+.rulebook-example-reset,
+.rulebook-example-launch {
   appearance: none;
   min-height: 2.3rem;
   padding: 0.5rem 0.7rem;
@@ -1575,6 +1666,40 @@ body.rulebook-open {
   font-weight: 800;
 }
 
+/* Keep the complete exercise on a leaf; very small frames open it in the existing side panel. */
+.rulebook-example-compact {
+  margin-top: 0;
+  padding: 0.6rem;
+  font-size: min(1em, 1.125rem);
+  line-height: 1.4;
+}
+
+.rulebook-example-compact header,
+.rulebook-example-compact > p,
+.rulebook-example-compact > ol {
+  margin-block: 0.35rem;
+}
+
+.rulebook-example-compact .rulebook-example-tabs,
+.rulebook-example-compact .rulebook-vote-demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.rulebook-example-compact button {
+  min-width: 0;
+  padding: 0.4rem;
+  font: 700 0.95rem/1.25 var(--rulebook-font-body);
+}
+
+.rulebook-example-drawer {
+  padding: 0.5rem;
+  background: var(--rulebook-paper);
+  color: var(--rulebook-paper-ink);
+  border-radius: 0.6rem;
+}
+
 @media (max-width: 720px) {
   .rulebook-template-comparison ul,
   .rulebook-template-matrix ul {
@@ -1618,18 +1743,7 @@ body.rulebook-open {
   flex-direction: column;
 }
 
-.rulebook-turn-hold[data-template="cover"],
-.rulebook-turn-hold[data-template="back-cover"] {
-  justify-content: center;
-  background:
-    linear-gradient(135deg, rgba(255, 195, 76, 0.12), transparent 35%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 5px),
-    linear-gradient(180deg, #202b2e, #0b1113 70%);
-  color: var(--rulebook-text-main);
-  border-color: rgba(231, 170, 50, 0.35);
-}
-
-.rulebook-skip-link {
+.rulebook-dialog .rulebook-skip-link {
   position: absolute;
   top: 0.5rem;
   left: 0.5rem;
@@ -1669,9 +1783,9 @@ body.rulebook-open {
   line-height: 1.82;
 }
 
-.rulebook-dialog[data-contrast="high"] .rulebook-page,
-.rulebook-dialog[data-contrast="high"] .rulebook-turn-face,
-.rulebook-dialog[data-contrast="high"] .rulebook-turn-hold {
+.rulebook-dialog[data-contrast="high"] .rulebook-page:not([data-template="cover"]):not([data-template="back-cover"]),
+.rulebook-dialog[data-contrast="high"] .rulebook-turn-face:not([data-template="cover"]):not([data-template="back-cover"]),
+.rulebook-dialog[data-contrast="high"] .rulebook-turn-hold:not([data-template="cover"]):not([data-template="back-cover"]) {
   background: #fbf7e9;
   color: #101211;
   border-color: #3b3327;
@@ -1734,6 +1848,7 @@ body.rulebook-open {
 .rulebook-page-visual img {
   display: block;
   width: min(100%, 31rem);
+  height: 8.8rem;
   max-height: 8.8rem;
   object-fit: contain;
   border-radius: 0.45rem;
@@ -1753,18 +1868,15 @@ body.rulebook-open {
   text-align: right;
 }
 
-.rulebook-page[data-template="chapter-opener"] .rulebook-page-visual,
-.rulebook-page[data-template="mode-opener"] .rulebook-page-visual,
-.rulebook-turn-face[data-template="chapter-opener"] .rulebook-page-visual,
-.rulebook-turn-face[data-template="mode-opener"] .rulebook-page-visual {
+:is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-template="chapter-opener"] .rulebook-page-visual,
+:is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-template="mode-opener"] .rulebook-page-visual {
   width: min(92%, 32rem);
   margin-bottom: 0.75rem;
 }
 
-.rulebook-page[data-page-id="quick-overview"] .rulebook-page-visual img,
-.rulebook-page[data-page-id="round-cycle"] .rulebook-page-visual img,
-.rulebook-turn-face[data-page-id="quick-overview"] .rulebook-page-visual img,
-.rulebook-turn-face[data-page-id="round-cycle"] .rulebook-page-visual img {
+:is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-page-id="quick-overview"] .rulebook-page-visual img,
+:is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-page-id="round-cycle"] .rulebook-page-visual img {
+  height: 7.8rem;
   max-height: 7.8rem;
 }
 
@@ -1774,6 +1886,7 @@ body.rulebook-open {
     margin-bottom: 0.65rem;
   }
   .rulebook-page-visual img {
+    height: 7.2rem;
     max-height: 7.2rem;
   }
   .rulebook-page-visual figcaption {
@@ -1795,9 +1908,12 @@ body.rulebook-open {
   display: none;
 }
 
-.rulebook-dialog[data-layout="single-page-scroll"] .rulebook-page {
-  overflow-y: auto;
-  overscroll-behavior: contain;
+/* Pages are paper sheets: they never scroll. Overflowing text continues on additional leaves
+   (see page-pagination.js). "single-page-scroll" is kept as a layout id for compatibility and now
+   means a single large-text leaf. */
+.rulebook-dialog[data-layout="single-page-scroll"] .rulebook-page,
+.rulebook-page[data-fit="scroll"] {
+  overflow: hidden;
 }
 
 :is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-fit="compact"] {
@@ -1810,7 +1926,7 @@ body.rulebook-open {
 
 :is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-fit="compact"] .rulebook-page-body {
   padding: 0.9rem 0;
-  font-size: calc(0.96rem * var(--rulebook-user-text-scale));
+  font-size: calc(0.98rem * var(--rulebook-user-text-scale));
   line-height: 1.5;
 }
 
@@ -1852,7 +1968,7 @@ body.rulebook-open {
 
 :is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-fit="dense"] .rulebook-page-body {
   padding: 0.68rem 0;
-  font-size: calc(0.9rem * var(--rulebook-user-text-scale));
+  font-size: calc(0.96rem * var(--rulebook-user-text-scale));
   line-height: 1.42;
 }
 
@@ -1914,7 +2030,7 @@ body.rulebook-open {
 
 :is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-fit="tight"] .rulebook-page-body {
   padding: 0.5rem 0;
-  font-size: calc(0.84rem * var(--rulebook-user-text-scale));
+  font-size: calc(0.94rem * var(--rulebook-user-text-scale));
   line-height: 1.34;
 }
 
@@ -2170,4 +2286,47 @@ body.rulebook-open {
 
 .rulebook-review-actions .rulebook-secondary-action {
   flex: 1 1 10rem;
+}
+
+/* Overflow pagination: text flows onto additional leaves instead of being compressed or scrolled. */
+.rulebook-continuation-label {
+  color: #6b4b16;
+  border-color: rgba(107, 75, 22, 0.4);
+  font-weight: 800;
+}
+
+.rulebook-page-body [data-fragment="continued"] {
+  margin-top: 0;
+}
+
+.rulebook-page-body li[data-fragment="continued"] {
+  list-style: none;
+  counter-increment: none;
+}
+
+.rulebook-page-body li[data-fragment="continued"]::before,
+.rulebook-page-body li[data-fragment="continued"]::marker {
+  content: none;
+}
+
+.rulebook-template-blank {
+  display: grid;
+  place-items: center;
+  color: var(--rulebook-paper-muted);
+  font-style: italic;
+  text-align: center;
+}
+
+/* On short pages readable text and extra leaves win over decorative illustrations (captions stay). */
+:is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-visuals="text"] .rulebook-page-visual img {
+  display: none;
+}
+
+:is(.rulebook-page, .rulebook-turn-face, .rulebook-turn-hold, .rulebook-turn-reveal)[data-visuals="text"] .rulebook-page-visual::before {
+  display: none;
+}
+
+.rulebook-transition-probe,
+.rulebook-pagination-probe {
+  overflow: hidden;
 }
