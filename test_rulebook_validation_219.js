@@ -6,7 +6,7 @@ const path = require("node:path");
 const { validateRulebookRelease } = require("./scripts/rulebook_release_validate");
 
 const root = __dirname;
-const css = fs.readFileSync(path.join(root, "public", "rulebook", "rulebook.css"), "utf8");
+const css = fs.readFileSync(path.join(root, "public", "rulebook", "rulebook.css"), "utf8").replace(/\r\n/g, "\n");
 const shell = fs.readFileSync(path.join(root, "public", "rulebook", "rulebook-shell.js"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "docs", "rulebook", "manifest.json"), "utf8"));
 

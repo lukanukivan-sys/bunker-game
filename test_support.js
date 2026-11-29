@@ -33,7 +33,8 @@ function destroyChildStreams(child) {
 /**
  * Коректно завершує дочірній процес.
  *
- * Спочатку надсилає SIGTERM. Якщо процес не завершився за graceMs,
+ * Для тестового сервера з IPC просить штатне завершення, інакше надсилає SIGTERM.
+ * Якщо процес не завершився за graceMs,
  * надсилає SIGKILL. Після forceMs припиняє очікування в будь-якому разі.
  *
  * @param {import("node:child_process").ChildProcess | null | undefined} child
@@ -108,7 +109,13 @@ async function stopChildProcess(
     finalTimer.unref?.();
 
     try {
-      child.kill("SIGTERM");
+      if (child.connected) {
+        child.send({ type: "test-shutdown" }, (error) => {
+          if (error && child.exitCode === null && child.signalCode === null) {
+            try { child.kill("SIGTERM"); } catch { finish(); }
+          }
+        });
+      } else child.kill("SIGTERM");
     } catch {
       finish();
     }

@@ -13,7 +13,7 @@ function readJson(filePath) {
 }
 
 function parseChapter(filePath) {
-  const text = fs.readFileSync(filePath, "utf8");
+  const text = fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u);
   if (!match) throw new Error(`Немає JSON front matter: ${path.relative(ROOT, filePath)}`);
   const metadata = JSON.parse(match[1]);

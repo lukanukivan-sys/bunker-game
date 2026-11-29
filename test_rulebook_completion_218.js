@@ -8,7 +8,7 @@ const renderer = require("./public/rulebook/rulebook-renderer");
 
 const root = __dirname;
 const html = fs.readFileSync(path.join(root, "public", "index.html"), "utf8");
-const css = fs.readFileSync(path.join(root, "public", "rulebook", "rulebook.css"), "utf8");
+const css = fs.readFileSync(path.join(root, "public", "rulebook", "rulebook.css"), "utf8").replace(/\r\n/g, "\n");
 const shell = fs.readFileSync(path.join(root, "public", "rulebook", "rulebook-shell.js"), "utf8");
 const bundle = JSON.parse(fs.readFileSync(path.join(root, "public", "rulebook", "data", "rulebook-data.json"), "utf8"));
 const model = createBookModel(bundle);

@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
-const { stopChildProcess } = require("./test_support");
+const { stopChildProcess, testServerEnv } = require("./test_support");
 
 const root = __dirname;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bunker-medical-dilemmas-"));
@@ -27,12 +27,12 @@ async function ready() {
   throw new Error("server timeout");
 }
 function start() {
-  child = spawn(process.execPath, ["server.js"], { cwd: root, env: { ...process.env, DATA_DIR: dataDir, PORT: String(port), HOST: "127.0.0.1" }, stdio: ["ignore", "ignore", "pipe"] });
+  child = spawn(process.execPath, ["--require", "./test_runtime_setup.js", "server.js"], { cwd: root, env: testServerEnv({ DATA_DIR: dataDir, PORT: String(port), HOST: "127.0.0.1" }), stdio: ["ignore", "ignore", "pipe", "ipc"] });
   child.stderr.on("data", (chunk) => process.stderr.write(chunk));
   return ready();
 }
 async function stop() {
-  await stopChildProcess(child);
+  await stopChildProcess(child, { graceMs: 5000, forceMs: 6500 });
 }
 async function action(code, session, actionName, extra = {}, expectError = false) {
   return api(`/api/rooms/${code}/action`, "POST", { playerId: session.playerId, token: session.token, action: actionName, ...extra }, expectError);

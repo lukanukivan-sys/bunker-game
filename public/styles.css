@@ -34,7 +34,10 @@ small { color: var(--muted); }
 .compact-panel { padding: 13px; }
 .compact-box { padding: 12px; }
 .hero { min-height: 190px; display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 16px; }
-.hero-symbol { font-size: clamp(70px, 11vw, 130px); color: var(--accent); opacity: .7; }
+.hero-symbol { flex: 0 0 auto; font-size: clamp(70px, 11vw, 130px); line-height: 0; color: var(--accent); opacity: .7; }
+.hero-symbol svg { display: block; width: clamp(150px, 18vw, 240px); height: auto; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.hero-meta { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
 .home-grid, .room-grid, .status-grid, .final-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .compact-status-grid { grid-template-columns: minmax(280px,.65fr) minmax(520px,1.35fr); }
 .form-card { display: flex; flex-direction: column; gap: 11px; }
@@ -184,8 +187,8 @@ label>span small{font-weight:500;color:var(--muted)}
 .final-char-row strong { margin-top: 2px; font-size: 12px; }
 .final-char-row span { color: var(--muted); font-size: 10px; line-height: 1.25; }
 .inventory-summary { margin: 0; padding: 0 10px 10px; color: var(--muted); font-size: 12px; }
-.toast { position: fixed; right: 14px; bottom: 14px; z-index: 50; max-width: 400px; border: 1px solid #4e6758; border-radius: 11px; background: #202629; box-shadow: var(--shadow); padding: 11px 14px; }
-.toast.error { border-color: #8b4a47; }
+.toast { position: fixed; right: 14px; bottom: 14px; z-index: 50; width: max-content; max-width: min(400px, calc(100vw - 28px)); overflow-wrap: anywhere; border: 1px solid #4e6758; border-radius: 11px; background: #202629; box-shadow: var(--shadow); padding: 11px 14px; }
+.toast.error { border-color: #8b4a47; background: #2a2022; }
 .toggle-grid { display: grid; gap: 8px; margin: 2px 0 12px; }
 .toggle-card { display: grid !important; grid-template-columns: auto 1fr; align-items: start; gap: 9px !important; margin: 0 !important; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: #111618; cursor: pointer; }
 .toggle-card input { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--accent); }
@@ -209,6 +212,7 @@ label>span small{font-weight:500;color:var(--muted)}
   .topbar, .shell { padding-left: 10px; padding-right: 10px; }
   .shell { width: 100%; }
   .hero-symbol { display: none; }
+  .hero-actions .button { flex: 1 1 100%; }
   .room-banner, .phase-bar { align-items: flex-start; flex-direction: column; }
   .room-settings, .phase-actions { justify-content: flex-start; }
   .two-cols, .character-grid, .private-secondary-grid, .interaction-grid, .operations-grid, .inventory-list, .revealed-list, .role-results, .final-character-grid { grid-template-columns: 1fr; }
@@ -1590,7 +1594,7 @@ h4 { font-size: 18px; }
  linear-gradient(90deg,rgba(7,11,13,.96),rgba(7,11,13,.72) 58%,rgba(7,11,13,.25)),
  radial-gradient(circle at 82% 48%,rgba(224,169,56,.2),transparent 25%),
  linear-gradient(135deg,#172328,#0b1114); }
-.cinematic-v2 .hero-symbol { opacity:.3; filter:drop-shadow(0 0 25px rgba(227,173,59,.2)); }
+.cinematic-v2 .hero-symbol { opacity:.42; filter:drop-shadow(0 0 25px rgba(227,173,59,.2)); }
 .cinematic-v2 .form-card { gap:16px; }
 .cinematic-v2 label { gap:7px; }
 .cinematic-v2 input,.cinematic-v2 select,.cinematic-v2 textarea { border-radius:10px; border-color:rgba(148,164,164,.16); background:#080d0f; padding:11px 12px; }
@@ -1747,6 +1751,7 @@ body.ui5-command {
   min-height: 240px;
   padding: clamp(28px, 4vw, 54px);
   align-items: center;
+  border: 1px solid rgba(227,173,58,.14);
   background:
     linear-gradient(90deg, rgba(5,9,11,.96) 0%, rgba(7,12,14,.86) 48%, rgba(8,13,15,.48) 100%),
     radial-gradient(circle at 84% 50%, rgba(227,173,58,.16), transparent 25%),
@@ -1755,7 +1760,8 @@ body.ui5-command {
 .ui5-command #homeScreen .hero h2 { max-width: 780px; font-size: clamp(30px, 4vw, 52px); line-height: 1.06; }
 .ui5-command #homeScreen .hero .lead { max-width: 690px; font-size: 16px; }
 .ui5-command #homeScreen .home-grid { grid-template-columns: minmax(560px, 1.45fr) minmax(340px, .75fr); align-items: start; }
-.ui5-command #createForm, .ui5-command #joinForm { padding: clamp(20px, 2.5vw, 30px); }
+.ui5-command #createForm, .ui5-command #joinForm { padding: clamp(20px, 2.5vw, 30px); border-color: rgba(227,173,58,.14); }
+.ui5-command #homeScreen input, .ui5-command #homeScreen select { font-size: 16px; }
 .ui5-command #joinForm { position: sticky; top: 98px; }
 .ui5-command .setup-level-switch {
   display: grid;
@@ -1777,11 +1783,14 @@ body.ui5-command {
   border-radius: 11px;
   white-space: normal;
   line-height: 1.2;
+  font-size: 14px;
+  font-weight: 700;
   color: #d8dfdd;
   background: rgba(8,13,15,.62);
 }
 .ui5-command .preset-toolbar button:hover,
 .ui5-command .preset-toolbar button:focus-visible { color: #fff; border-color: rgba(227,173,58,.34); }
+.ui5-command .preset-toolbar button[aria-pressed="true"] { color: #ffe3a1; border-color: var(--accent); background: rgba(227,173,58,.16); box-shadow: inset 0 0 0 1px rgba(227,173,58,.45); }
 .ui5-command .setup-details {
   border-top: 1px solid rgba(135,155,160,.13);
   border-bottom: 1px solid rgba(135,155,160,.13);
@@ -1829,6 +1838,8 @@ body.ui5-command {
   .ui5-command #joinForm { position: static; }
 }
 @media (max-width: 700px) {
+  .ui5-command .topbar { height: auto; min-height: 76px; flex-wrap: wrap; padding: 16px 12px; }
+  .ui5-command .top-actions { justify-content: flex-start; }
   .ui5-command .preset-toolbar { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .ui5-command .setup-level-switch { grid-template-columns: 1fr; }
 }
@@ -2112,16 +2123,16 @@ body.lobby-drawer-open{overflow:hidden}
 .council-candidate-main { display: flex; flex-direction: column; justify-content: center; gap: 9px; padding: 18px 0; min-width: 0; }
 .council-candidate-main > strong,.council-candidate-title strong { font-size: 22px; }
 .council-candidate-title { display:flex;justify-content:space-between;gap:12px;align-items:flex-start; }
-.council-candidate-title span { color:#91a0a3;font-size:13px; }
+.council-candidate-title span { color:#a3b0b3;font-size:14px; }
 .council-selection-mark { display:grid;place-items:center;color:transparent;font-size:20px;padding-right:10px; }
 .council-candidate.selected .council-selection-mark { color:#efbb4c; }
 .council-facts { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px; }
 .council-fact { display:grid;gap:2px;padding:8px 9px;border-left:2px solid rgba(104,151,163,.35);background:rgba(255,255,255,.018);min-width:0; }
-.council-fact small { color:#75868a;font-size:10px;text-transform:uppercase;letter-spacing:.09em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-.council-fact b { color:#dce3df;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-.council-empty { color:#7c898b;font-size:13px; }
+.council-fact small { color:#8a999d;font-size:12px;text-transform:uppercase;letter-spacing:.09em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.council-fact b { color:#dce3df;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.council-empty { color:#93a0a2;font-size:14px; }
 .council-confirm-bar { display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:18px;padding:16px 18px;border-top:1px solid rgba(232,174,56,.22);background:linear-gradient(90deg,rgba(232,174,56,.08),transparent); }
-.council-confirm-bar span { color:#b8c1bf; }
+.council-confirm-bar span { color:#c6cfcd;font-size:15px; }
 .council-confirm-bar .button { min-width:220px; }
 .vote-ledger { margin-top:18px; }
 
@@ -2152,8 +2163,8 @@ body.lobby-drawer-open{overflow:hidden}
 .event-outcome-box { padding:22px;border-left:4px solid #67b184;background:rgba(51,111,77,.16);font-size:18px;animation:councilReveal .36s ease both; }
 .reason-report { animation:councilReveal .36s ease both; }
 @keyframes councilReveal { from { opacity:0;transform:translateY(10px); } to { opacity:1;transform:none; } }
-@media (prefers-reduced-motion: reduce) { .council-candidate,.event-outcome-box,.reason-report { transition:none!important;animation:none!important; } }
-@media(max-width:820px){.council-candidate-grid,.round-event-choices{grid-template-columns:1fr}.council-facts{grid-template-columns:1fr}.council-confirm-bar,.round-event-footer{align-items:stretch;flex-direction:column}.council-confirm-bar .button,.round-event-footer-actions,.round-event-footer-actions .button{width:100%}.round-event-modal{inset:1vh auto auto 50%;max-height:98vh;padding:20px}.round-event-head h2{font-size:42px}}
+@media (prefers-reduced-motion: reduce) { .council-candidate,.event-outcome-box,.reason-report,.button,.game-tab-button,.round-event-choice { transition:none!important;animation:none!important; } .button:hover:not(:disabled),.game-tab-button:hover,.round-event-choice:hover:not(:disabled),.council-candidate:hover:not(:disabled) { transform:none!important; } }
+@media(max-width:820px){.ui5-command #votePanel{padding:18px}.council-candidate{min-height:120px;grid-template-columns:28px minmax(0,1fr) 20px;gap:8px}.council-candidate-title{flex-direction:column;gap:5px}.council-candidate-title strong{overflow-wrap:anywhere}.council-selection-mark{padding-right:0}.council-candidate-grid,.round-event-choices{grid-template-columns:1fr}.council-facts{grid-template-columns:1fr}.council-fact small,.council-fact b{white-space:normal;overflow-wrap:anywhere}.council-confirm-bar,.round-event-footer{align-items:stretch;flex-direction:column}.council-confirm-bar .button,.round-event-footer-actions,.round-event-footer-actions .button{width:100%;min-width:0}.round-event-modal{inset:1vh auto auto 50%;max-height:98vh;padding:20px}.round-event-head h2{font-size:42px}}
 
 
 /* UI6 Stage 7 — final interaction and journal polish */

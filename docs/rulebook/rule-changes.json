@@ -4,6 +4,14 @@
   "rulebookVersion": "0.8.0-rc.1",
   "entries": [
     {
+      "id": "vote-draft-confirmation",
+      "date": "2026-11-29",
+      "type": "interface",
+      "title": "Уточнено вибір і підтвердження голосу",
+      "summary": "Вибір картки готує голос до підтвердження, зберігається після помилки запиту та скидається для нового раунду або переголосування. Правила підрахунку голосів не змінено.",
+      "pages": ["voting"]
+    },
+    {
       "id": "release-candidate-workflow",
       "date": "2026-07-24",
       "type": "interface",

@@ -25,19 +25,21 @@
 <section class="screen active" id="homeScreen">
 <section class="hero panel">
 <div>
-<p class="eyebrow">Приватна гра для друзів</p>
-<h2>Сформуйте групу, яка переживе катастрофу</h2>
+<p class="eyebrow">Соціальна гра на виживання</p>
+<h2>За дверима — катастрофа.<br/>Усередині — ваш вибір.</h2>
 <p class="lead">Створіть приватну партію, надішліть друзям код і починайте відбір. Кожен учасник бачить власне досьє лише на своєму пристрої.</p>
+<div class="hero-actions"><a class="button primary" href="#createForm">Створити партію</a><a class="button ghost" href="#joinForm">Маю код кімнати</a></div>
+<p class="hero-meta">4–12 учасників · Кожен зі свого пристрою</p>
 <div class="hero-rulebook-entry">
 <button class="button ghost rulebook-launch-button" data-rulebook-open="front-cover" id="homeRulebookButton" type="button">Відкрити довідник</button>
 <p class="muted">Правила, швидкий старт і посібник ведучого доступні ще до створення кімнати.</p>
 </div>
 </div>
-<div class="hero-symbol">⌁</div>
+<div class="hero-symbol" aria-hidden="true"><svg viewBox="0 0 240 240" width="240" height="240" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="120" cy="120" r="108" stroke="currentColor" stroke-opacity=".18"/><circle cx="120" cy="120" r="94" stroke="currentColor" stroke-width="2"/><circle cx="120" cy="120" r="79" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".4"/><path d="M120 26v15m0 158v15M26 120h15m158 0h15M54 54l11 11m110 110 11 11M54 186l11-11M175 65l11-11" stroke="currentColor" stroke-width="4"/><rect x="77" y="60" width="86" height="120" rx="32" fill="#0b1113" stroke="currentColor" stroke-opacity=".65" stroke-width="2"/><path d="M77 88H66v17h11m0 30H66v17h11m86-64h11v17h-11m0 30h11v17h-11" stroke="currentColor" stroke-opacity=".5" stroke-width="3"/><circle cx="120" cy="120" r="26" stroke="currentColor" stroke-width="3"/><path d="M120 94v52m-26-26h52m-44-18 36 36m-36 0 36-36" stroke="currentColor" stroke-width="2"/><circle cx="120" cy="120" r="7" fill="currentColor"/><path d="M109 70h22m-22 100h22" stroke="currentColor" stroke-opacity=".5" stroke-width="2"/></svg></div>
 </section>
 <div class="home-grid">
 <form class="panel form-card" id="createForm">
-<div class="section-title"><div><p class="eyebrow">01</p><h3>Створити кімнату</h3></div></div>
+<div class="section-title"><div><p class="eyebrow">Стати ведучим</p><h3>Створити кімнату</h3></div></div>
 <div aria-label="Рівень налаштувань" class="setup-level-switch"><button class="active" data-setup-level="quick" type="button">Швидка гра</button><button data-setup-level="custom" type="button">Налаштувати</button><button data-setup-level="expert" type="button">Експертні</button></div>
 <div aria-label="Готові пресети" class="preset-toolbar"><button data-game-preset="classic" type="button">Класичний Бункер</button><button data-game-preset="survival" type="button">Спільне виживання</button><button data-game-preset="detective" type="button">Детектив</button><button data-game-preset="chaos" type="button">Повний хаос</button><button data-game-preset="short" type="button">Коротка партія</button></div>
 <p class="setting-level-note" id="setupLevelNote">Показано лише параметри, потрібні для швидкого старту.</p>
@@ -125,7 +127,7 @@
 <button class="button primary full" type="submit">Створити кімнату</button>
 </form>
 <form class="panel form-card" id="joinForm">
-<div class="section-title"><div><p class="eyebrow">02</p><h3>Приєднатися</h3></div></div>
+<div class="section-title"><div><p class="eyebrow">Для учасників</p><h3>Приєднатися</h3></div></div>
 <label><span>Ваше ім’я</span><input id="joinName" maxlength="32" required=""/></label>
 <label><span>Код кімнати <small>(6 символів)</small></span><input aria-describedby="joinCodeHint" autocapitalize="characters" autocomplete="off" class="code-input" id="joinCode" maxlength="10" placeholder="ABC123" required="" spellcheck="false"/></label>
 <p class="field-hint" id="joinCodeHint">Введіть шестисимвольний код, який надіслав ведучий.</p>
@@ -703,7 +705,7 @@
 </div>
 <p class="info-drawer-description" id="infoDrawerDescription">Натисніть «Опис» біля характеристики, щоб прочитати пояснення тут.</p>
 </aside>
-<div class="toast hidden" id="toast"></div>
+<div class="toast hidden" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script src="rulebook/rulebook-config.js?stage=36-40"></script>
 <script src="rulebook/data/rulebook-fallback.js?stage=36-40"></script>
 <script src="rulebook/rulebook-loader.js?stage=36-40"></script>
