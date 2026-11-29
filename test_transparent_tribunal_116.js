@@ -69,13 +69,8 @@ async function revealRequired(code, session) {
   await action(host.code, host, "start");
   for (const session of players) await revealRequired(host.code, session);
   await action(host.code, host, "next_phase"); // discussion
-  await action(host.code, host, "next_phase"); // event
-  let current = await state(host.code, host);
-  const choiceId = current.game.event.choices[0].id;
-  await action(host.code, host, "event_vote", { choiceId });
-  await action(host.code, host, "resolve_event");
   await action(host.code, host, "next_phase"); // elimination
-  current = await state(host.code, host);
+  let current = await state(host.code, host);
   assert.equal(current.game.phase, "elimination");
 
   const [h, p2, p3, p4] = players;

@@ -32,10 +32,12 @@ async function action(code, session, name, extra = {}, expectError = false) {
 async function state(code, session) {
   return api(`/api/rooms/${code}/state?playerId=${session.playerId}&token=${session.token}`);
 }
-async function createRoom(automationMode, inactivityTimeoutSeconds = 1, phaseTimeoutSeconds = 1) {
+async function createRoom(automationMode, inactivityTimeoutSeconds = 1, phaseTimeoutSeconds = 1, mode = "classic") {
   const host = await api("/api/rooms/create", "POST", {
     name: `Host-${automationMode}`,
-    mode: "classic",
+    mode,
+    advancedModules: [],
+    voteSystem: "exile",
     setting: "modern",
     capacity: 3,
     rounds: 2,
@@ -115,15 +117,22 @@ async function stop() {
   const afterReveal = await waitFor(automatic.host.code, automatic.host, (s) => s.game.phase === "discussion", 5000);
   assert.equal(afterReveal.game.automation.mode, "auto");
   assert(afterReveal.game.automation.history.some((item) => /пропуск розкриття/.test(item.action)));
-  const afterDiscussion = await waitFor(automatic.host.code, automatic.host, (s) => s.game.phase === "event", 5000);
-  assert(afterDiscussion.game.event && !afterDiscussion.game.event.resolved);
-  const afterEvent = await waitFor(automatic.host.code, automatic.host, (s) => s.game.phase === "elimination", 6000);
-  assert(afterEvent.game.reasonLog.some((entry) => entry.type === "event"));
-  assert(afterEvent.game.automation.history.some((item) => /нейтральне рішення кризи|утримання під час кризи/.test(item.action)));
+  const afterDiscussion = await waitFor(automatic.host.code, automatic.host, (s) => s.game.phase === "elimination", 5000);
+  assert.equal(afterDiscussion.game.event, null);
+  assert(!afterDiscussion.game.reasonLog.some((entry) => entry.type === "event"));
 
   // Після автоматичних утримань рішення громади теж не зависає.
   const afterJudgement = await waitFor(automatic.host.code, automatic.host, (s) => s.game.phase === "round_end", 6000);
   assert(afterJudgement.game.judgement.report || afterJudgement.game.judgementReport || afterJudgement.game.log.some((line) => /санкц/i.test(line)));
+
+  // Кризи й нейтральні рішення залишаються в автоматичному кооперативному режимі.
+  const survivalAuto = await createRoom("auto", 1, 1, "survival");
+  assert.equal((await state(survivalAuto.host.code, survivalAuto.host)).game.automation.mode, "auto");
+  const crisis = await waitFor(survivalAuto.host.code, survivalAuto.host, (s) => s.game.phase === "event", 6000);
+  assert(crisis.game.event && !crisis.game.event.resolved);
+  const afterCrisis = await waitFor(survivalAuto.host.code, survivalAuto.host, (s) => s.game.phase === "round_end", 6000);
+  assert(afterCrisis.game.reasonLog.some((entry) => entry.type === "event"));
+  assert(afterCrisis.game.automation.history.some((item) => /нейтральне рішення кризи|утримання під час кризи/.test(item.action)));
 
   await stop();
   fs.rmSync(dataDir, { recursive: true, force: true });

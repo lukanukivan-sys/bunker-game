@@ -2,11 +2,26 @@
 
 const assert = require("node:assert");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { validateArchitecture } = require("./scripts/rulebook_architecture_validate");
 const { createBookModel, normalizePageNumber } = require("./public/rulebook/rulebook-model");
 const { selectLayout, visiblePageNumbers, turnTarget, resolveMotionMode } = require("./public/rulebook/page-layout");
 const { loadRulebookData } = require("./public/rulebook/rulebook-loader");
+const { parseChapter } = require("./scripts/rulebook_validate");
+
+const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "shelter-rulebook-lines-"));
+const fixtureFile = path.join(fixtureDir, "chapter.md");
+try {
+  const markdown = '---\n{"id":"line-endings"}\n---\n<a id="vote"></a>\nПідтвердіть голос.\n';
+  fs.writeFileSync(fixtureFile, markdown);
+  const unix = parseChapter(fixtureFile);
+  fs.writeFileSync(fixtureFile, markdown.replace(/\n/g, "\r\n"));
+  assert.deepEqual(parseChapter(fixtureFile), unix, "Windows checkout must produce the same canonical chapter as LF");
+} finally {
+  fs.unlinkSync(fixtureFile);
+  fs.rmdirSync(fixtureDir);
+}
 
 const root = __dirname;
 const result = validateArchitecture();

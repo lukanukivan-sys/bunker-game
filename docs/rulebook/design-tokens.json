@@ -7,10 +7,10 @@
     "surface": "#10181c",
     "surfaceRaised": "#172126",
     "steel": "#253238",
-    "paper": "#d8d0bd",
-    "paperDeep": "#c7bda7",
-    "paperInk": "#202522",
-    "paperMuted": "#5d625d",
+    "paper": "#eee6d1",
+    "paperDeep": "#e0d6bc",
+    "paperInk": "#1f2420",
+    "paperMuted": "#575c56",
     "textMain": "#edf1ee",
     "textSecondary": "#a7b1ae",
     "textMuted": "#717d7a",
@@ -21,7 +21,10 @@
     "dangerGlow": "rgba(201, 82, 69, 0.18)",
     "success": "#65a77f",
     "information": "#6f9eac",
-    "focus": "#ffd77e"
+    "focus": "#ffd77e",
+    "brass": "#c9a35a",
+    "brassSoft": "rgba(201, 163, 90, 0.4)",
+    "brassFaint": "rgba(201, 163, 90, 0.22)"
   },
   "typography": {
     "display": "'Arial Narrow', 'Roboto Condensed', 'Segoe UI', sans-serif",
@@ -113,5 +116,8 @@
     "changelog",
     "settings",
     "edition"
-  ]
+  ],
+  "surface": {
+    "cloth": "linear-gradient(135deg, rgba(214, 178, 94, 0.1), transparent 38%), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 4px), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 4px), linear-gradient(180deg, #1f2c2a, #0c1412 72%)"
+  }
 }

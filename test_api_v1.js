@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
-const { stopChildProcess } = require("./test_support");
+const { stopChildProcess, testServerEnv } = require("./test_support");
 const { PRODUCT_VERSION } = require("./config/version");
 
 const baseDir = __dirname;
@@ -13,7 +13,7 @@ const port = 32100 + Math.floor(Math.random() * 500);
 const base = `http://127.0.0.1:${port}`;
 let server;
 function launch() {
-  server = spawn(process.execPath, ["server.js"], { cwd: baseDir, env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir }, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn(process.execPath, ["--require", "./test_runtime_setup.js", "server.js"], { cwd: baseDir, env: testServerEnv({ PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir }), stdio: ["ignore", "pipe", "pipe", "ipc"] });
   server.stderr.on("data", (chunk) => process.stderr.write(chunk));
 }
 async function api(route, options = {}) {
@@ -31,7 +31,7 @@ async function waitReady() {
   throw new Error("Сервер не запустився.");
 }
 async function stop() {
-  await stopChildProcess(server);
+  await stopChildProcess(server, { graceMs: 5000, forceMs: 6500 });
 }
 (async () => {
   launch(); await waitReady();

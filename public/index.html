@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
 <meta content="#121619" name="theme-color"/>
-<title>Сховище 1.2.10 — мережева гра</title>
+<title>Сховище 1.2.11 — мережева гра</title>
 <link href="styles.css?stage7-v=ui6-stage6-council" rel="stylesheet"/>
 <link href="rulebook/rulebook.css?stage=36-40" rel="stylesheet"/>
 </head>
@@ -13,7 +13,7 @@
 <div class="noise"></div>
 <header class="topbar">
 <div>
-<p class="eyebrow">Мережева версія · 1.2.10</p>
+<p class="eyebrow">Мережева версія · 1.2.11</p>
 <h1>СХОВИЩЕ</h1>
 </div>
 <div class="top-actions">
@@ -25,19 +25,21 @@
 <section class="screen active" id="homeScreen">
 <section class="hero panel">
 <div>
-<p class="eyebrow">Приватна гра для друзів</p>
-<h2>Сформуйте групу, яка переживе катастрофу</h2>
+<p class="eyebrow">Соціальна гра на виживання</p>
+<h2>За дверима — катастрофа.<br/>Усередині — ваш вибір.</h2>
 <p class="lead">Створіть приватну партію, надішліть друзям код і починайте відбір. Кожен учасник бачить власне досьє лише на своєму пристрої.</p>
+<div class="hero-actions"><a class="button primary" href="#createForm">Створити партію</a><a class="button ghost" href="#joinForm">Маю код кімнати</a></div>
+<p class="hero-meta">4–12 учасників · Кожен зі свого пристрою</p>
 <div class="hero-rulebook-entry">
 <button class="button ghost rulebook-launch-button" data-rulebook-open="front-cover" id="homeRulebookButton" type="button">Відкрити довідник</button>
 <p class="muted">Правила, швидкий старт і посібник ведучого доступні ще до створення кімнати.</p>
 </div>
 </div>
-<div class="hero-symbol">⌁</div>
+<div class="hero-symbol" aria-hidden="true"><svg viewBox="0 0 240 240" width="240" height="240" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="120" cy="120" r="108" stroke="currentColor" stroke-opacity=".18"/><circle cx="120" cy="120" r="94" stroke="currentColor" stroke-width="2"/><circle cx="120" cy="120" r="79" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".4"/><path d="M120 26v15m0 158v15M26 120h15m158 0h15M54 54l11 11m110 110 11 11M54 186l11-11M175 65l11-11" stroke="currentColor" stroke-width="4"/><rect x="77" y="60" width="86" height="120" rx="32" fill="#0b1113" stroke="currentColor" stroke-opacity=".65" stroke-width="2"/><path d="M77 88H66v17h11m0 30H66v17h11m86-64h11v17h-11m0 30h11v17h-11" stroke="currentColor" stroke-opacity=".5" stroke-width="3"/><circle cx="120" cy="120" r="26" stroke="currentColor" stroke-width="3"/><path d="M120 94v52m-26-26h52m-44-18 36 36m-36 0 36-36" stroke="currentColor" stroke-width="2"/><circle cx="120" cy="120" r="7" fill="currentColor"/><path d="M109 70h22m-22 100h22" stroke="currentColor" stroke-opacity=".5" stroke-width="2"/></svg></div>
 </section>
 <div class="home-grid">
 <form class="panel form-card" id="createForm">
-<div class="section-title"><div><p class="eyebrow">01</p><h3>Створити кімнату</h3></div></div>
+<div class="section-title"><div><p class="eyebrow">Стати ведучим</p><h3>Створити кімнату</h3></div></div>
 <div aria-label="Рівень налаштувань" class="setup-level-switch"><button class="active" data-setup-level="quick" type="button">Швидка гра</button><button data-setup-level="custom" type="button">Налаштувати</button><button data-setup-level="expert" type="button">Експертні</button></div>
 <div aria-label="Готові пресети" class="preset-toolbar"><button data-game-preset="classic" type="button">Класичний Бункер</button><button data-game-preset="survival" type="button">Спільне виживання</button><button data-game-preset="detective" type="button">Детектив</button><button data-game-preset="chaos" type="button">Повний хаос</button><button data-game-preset="short" type="button">Коротка партія</button></div>
 <p class="setting-level-note" id="setupLevelNote">Показано лише параметри, потрібні для швидкого старту.</p>
@@ -125,7 +127,7 @@
 <button class="button primary full" type="submit">Створити кімнату</button>
 </form>
 <form class="panel form-card" id="joinForm">
-<div class="section-title"><div><p class="eyebrow">02</p><h3>Приєднатися</h3></div></div>
+<div class="section-title"><div><p class="eyebrow">Для учасників</p><h3>Приєднатися</h3></div></div>
 <label><span>Ваше ім’я</span><input id="joinName" maxlength="32" required=""/></label>
 <label><span>Код кімнати <small>(6 символів)</small></span><input aria-describedby="joinCodeHint" autocapitalize="characters" autocomplete="off" class="code-input" id="joinCode" maxlength="10" placeholder="ABC123" required="" spellcheck="false"/></label>
 <p class="field-hint" id="joinCodeHint">Введіть шестисимвольний код, який надіслав ведучий.</p>
@@ -258,22 +260,31 @@
 <div class="catastrophe-hero-copy"><p class="eyebrow">Аварійний звіт</p><h2 id="catastropheTitle"></h2><p class="catastrophe-summary" id="catastropheDescription"></p></div>
 <div class="catastrophe-threat-block"><small>Головна загроза</small><strong id="catastropheThreat"></strong></div>
 </header>
-<div class="scenario-module-grid catastrophe-facts" id="catastropheModules"></div>
+<div class="catastrophe-rule setting-rule-card" id="catastropheSettingRule"></div>
 <section aria-labelledby="scenarioPrioritiesTitle" class="scenario-priorities" id="scenarioPriorities">
 <div class="scenario-priorities-heading">
-<div><p class="eyebrow">Короткий брифінг</p><h3 id="scenarioPrioritiesTitle">На що звернути увагу</h3></div>
-<span class="badge">3 · 3 · 2 · 1</span>
+<div><p class="eyebrow">Що потрібно групі</p><h3 id="scenarioPrioritiesTitle">Критичні потреби</h3></div>
 </div>
+<p class="scenario-priorities-hint">Під час вибору враховуйте, хто з персонажів допоможе закрити ці потреби.</p>
 <div class="scenario-priority-grid">
-<article class="scenario-priority-column threat-column"><h4>3 головні загрози</h4><div class="scenario-priority-list" id="scenarioPriorityThreats"></div></article>
-<article class="scenario-priority-column need-column"><h4>3 критичні потреби</h4><div class="scenario-priority-list" id="scenarioPriorityNeeds"></div></article>
-<article class="scenario-priority-column condition-column"><h4>2 особливі умови</h4><div class="scenario-priority-list" id="scenarioPriorityConditions"></div></article>
+<article class="scenario-priority-column need-column"><h4>Що має закрити група</h4><div class="scenario-priority-list" id="scenarioPriorityNeeds"></div></article>
 </div>
+<details class="scenario-more">
+<summary>Усі загрози та особливі умови</summary>
+<div class="scenario-priority-grid">
+<article class="scenario-priority-column threat-column"><h4>Чим небезпечна катастрофа</h4><div class="scenario-priority-list" id="scenarioPriorityThreats"></div></article>
+<article class="scenario-priority-column condition-column"><h4>Особливі умови</h4><div class="scenario-priority-list" id="scenarioPriorityConditions"></div></article>
+</div>
+</details>
+<details class="scenario-more scenario-long-term">
+<summary>Довгостроковий ризик</summary>
 <article class="scenario-long-term-risk" id="scenarioPriorityLongTerm"></article>
+</details>
 </section>
 <article class="scenario-complication" id="catastropheComplication"></article>
 <details class="catastrophe-lore">
-<summary>Повний контекст катастрофи</summary>
+<summary>Походження, масштаб і повний контекст катастрофи</summary>
+<div class="scenario-module-grid catastrophe-facts" id="catastropheModules"></div>
 <div class="lore-grid">
 <article><small>Передумови</small><p id="catastropheCause"></p></article>
 <article><small>Падіння світу</small><p id="catastropheCollapse"></p></article>
@@ -284,15 +295,18 @@
 </article><article aria-label="Сховище" class="panel compact-panel world-panel shelter-screen" data-game-tab-panel="shelter" role="tabpanel">
 <header class="shelter-command-header"><div class="shelter-heading"><div><p class="eyebrow">Інженерний статус комплексу</p><h2 id="shelterTitle"></h2></div><p class="muted" id="shelterDescription"></p></div><div class="shelter-schematic" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div></header>
 <div class="shelter-facts" id="shelterFacts"></div>
+<p class="shelter-capacity-note">Фінальні місця — скільки людей зрештою потрапить до сховища. Проєктна місткість — на скільки осіб розрахований сам комплекс; це інша міра.</p>
+<p class="shelter-weak-summary" id="shelterWeakSummary"></p>
 <details class="shelter-manifest">
 <summary>План приміщень і стартовий провіант</summary>
+<div class="shelter-counts" id="shelterCounts"></div>
 <div class="shelter-detail-grid">
 <section><h4>Приміщення</h4><div class="room-list" id="shelterRooms"></div></section>
 <section><h4>Провіант на старті</h4><div class="provision-list" id="shelterProvisions"></div><p class="manifest-note">Маніфест показує номінальний запас усього комплексу, розрахований на його проєктну місткість. Ресурсні шкали нижче враховують доступність, псування, тиск катастрофи та випадковий стан запасів цієї партії.</p></section>
 </div>
 </details>
-<section class="shelter-status-section"><div class="world-section-heading"><div><p class="eyebrow">Життєзабезпечення</p><h3>Ключові ресурси</h3></div><small>Оцінка доступності для поточної групи</small></div><div class="resource-grid" id="resources"></div></section>
-<section class="shelter-status-section"><div class="world-section-heading"><div><p class="eyebrow">Інженерні модулі</p><h3>Стан систем</h3></div><small>Аварійні модулі потребують пріоритетної уваги</small></div><div class="module-grid" id="modules"></div></section>
+<section class="shelter-status-section"><div class="world-section-heading"><div><p class="eyebrow">Запаси</p><h3>Чого вистачає</h3></div><small>Оцінка для поточної групи</small></div><div class="resource-grid" id="resources"></div></section>
+<section class="shelter-status-section"><div class="world-section-heading"><div><p class="eyebrow">Системи</p><h3>Стан систем</h3></div><small>Слабкі системи позначено текстом</small></div><div class="module-grid" id="modules"></div></section>
 <div class="assets" id="assets"></div>
 </article>
 <section aria-live="polite" class="panel campaign-legacy-panel compact-panel hidden" data-game-tab-panel="shelter" id="campaignLegacyPanel" role="tabpanel">
@@ -570,7 +584,7 @@
 <section class="screen" id="finalScreen">
 <section class="panel final-hero final-hero-v093">
 <div class="final-hero-copy">
-<p class="eyebrow">Фінальна симуляція</p>
+<p class="eyebrow">Партію завершено</p>
 <h2 id="finalVerdict"></h2>
 <p class="lead" id="finalDescription"></p>
 </div>
@@ -584,6 +598,8 @@
 <p>Картка персонажа, стратегічне розкриття, обговорення, криза, пояснення шансів, голосування громади та фінальний результат уже знайомі. Наступну кімнату можна створювати без навчального режиму.</p>
 <div class="final-tutorial-lessons"><span>Картка</span><span>Розкриття</span><span>Криза</span><span>Протокол</span><span>Фінал</span></div>
 </section>
+<section class="panel final-at-a-glance" id="finalAtAGlance"><p class="eyebrow">Місця у сховищі</p><h3>Хто залишився за гермодверима</h3><div class="survivor-list final-party-list" id="finalSurvivors"></div><p id="finalQuickResult"></p></section>
+<details class="final-details panel" id="finalResultsDetails"><summary><span>Чому такий результат</span><small>Перемога, сильні сторони та ризики</small></summary><div class="final-details-content">
 <section class="panel final-victory-panel" id="finalVictoryPanel">
 <div class="section-title"><div><p class="eyebrow">Підсумок перемоги</p><h3>Група, персонаж і спеціальна умова</h3></div><span class="badge">Ваш результат</span></div>
 <div class="final-victory-grid" id="finalVictorySummary"></div>
@@ -604,6 +620,13 @@
 <div><h4>Симуляційні припущення</h4><p class="muted">Один можливий прогноз майбутнього. Його вплив на оцінку обмежено дванадцятьма балами.</p><div class="causality-list" id="finalSimulationAssumptions"></div></div>
 </div>
 </section>
+<div class="final-brief-grid">
+<section class="panel final-brief strengths-panel"><p class="eyebrow">Сильні сторони</p><div class="brief-list" id="finalStrengths"></div></section>
+<section class="panel final-brief risks-panel"><p class="eyebrow">Основні ризики</p><div class="brief-list" id="finalRisks"></div></section>
+<section class="panel final-brief priorities-panel"><p class="eyebrow">Перші рішення після фіналу</p><div class="brief-list numbered" id="finalPriorities"></div></section>
+</div>
+</div></details>
+<details class="final-details panel" id="finalForecastDetails"><summary><span>Можливе майбутнє</span><small>Необов’язковий епілог: поселення, медицина й хроніка</small></summary><div class="final-details-content">
 <section class="panel simulation-timeline-panel">
 <div class="section-title"><div><p class="eyebrow">Дні, місяці та роки</p><h3>Часові зрізи виживання</h3></div><span class="badge" id="simulationHorizonBadge"></span></div>
 <div class="simulation-time-slices" id="simulationTimeSlices"></div>
@@ -621,13 +644,10 @@
 <div class="section-title"><div><p class="eyebrow">Партія та можливе майбутнє</p><h3>Повна хроніка рішень і прогнозованих подій</h3></div></div>
 <div class="long-term-chronicle" id="longTermChronicle"></div>
 </section>
-<div class="final-brief-grid">
-<section class="panel final-brief strengths-panel"><p class="eyebrow">Сильні сторони</p><div class="brief-list" id="finalStrengths"></div></section>
-<section class="panel final-brief risks-panel"><p class="eyebrow">Основні ризики</p><div class="brief-list" id="finalRisks"></div></section>
-<section class="panel final-brief priorities-panel"><p class="eyebrow">Перші рішення після фіналу</p><div class="brief-list numbered" id="finalPriorities"></div></section>
-</div>
+</div></details>
+<details class="final-details panel" id="finalDossiersDetails"><summary><span>Персонажі та протокол</span><small>Відкриті досьє, особисті цілі й журнал партії</small></summary><div class="final-details-content">
 <div class="final-grid final-grid-v093">
-<section class="panel"><p class="eyebrow">Вижили</p><div class="survivor-list" id="finalSurvivors"></div></section>
+
 <section class="panel" id="finalGoalsSection"><p class="eyebrow">Особисті цілі</p><div class="goal-list" id="finalGoals"></div></section>
 <section class="panel full-span hidden" id="finalOutsideCampSection"><p class="eyebrow">Друга громада</p><div id="finalOutsideCamp"></div></section>
 <section class="panel full-span"><p class="eyebrow">Аналітичний висновок</p><div class="analysis-grid" id="finalAnalysis"></div></section>
@@ -636,6 +656,7 @@
 <section class="panel full-span" id="finalRolesSection"><p class="eyebrow">Розкриття прихованих ролей</p><div class="role-results" id="finalRoles"></div></section>
 <details class="panel full-span technical-log"><summary>Технічний журнал основної партії</summary><div class="timeline" id="finalChronology"></div></details>
 </div>
+</div></details>
 </section>
 </main>
 
@@ -645,12 +666,12 @@
 <button class="rulebook-skip-link" id="rulebookSkipToPage" type="button">До поточної сторінки</button>
 <div class="rulebook-toolbar-copy"><p>Інтерактивний довідник</p><h2 id="rulebookCurrentTitle">СХОВИЩЕ</h2></div>
 <nav aria-label="Інструменти довідника" class="rulebook-toolbar-actions">
-<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" id="rulebookContentsButton" type="button"><span aria-hidden="true" data-rulebook-icon>☰</span><span>Зміст</span></button>
-<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" id="rulebookFilterButton" type="button"><span aria-hidden="true" data-rulebook-icon>◫</span><span>Фільтри</span></button>
-<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" id="rulebookSearchButton" type="button"><span aria-hidden="true" data-rulebook-icon>⌕</span><span>Пошук</span></button>
+<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" aria-label="Зміст" title="Зміст" id="rulebookContentsButton" type="button"><span aria-hidden="true" data-rulebook-icon>☰</span><span>Зміст</span></button>
+<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" aria-label="Фільтри" title="Фільтри" id="rulebookFilterButton" type="button"><span aria-hidden="true" data-rulebook-icon>◫</span><span>Фільтри</span></button>
+<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" aria-label="Пошук" title="Пошук" id="rulebookSearchButton" type="button"><span aria-hidden="true" data-rulebook-icon>⌕</span><span>Пошук</span></button>
 <button aria-label="Додати сторінку в закладки" aria-pressed="false" class="rulebook-tool-button rulebook-bookmark-button" id="rulebookBookmarkButton" title="Додати в закладки" type="button"><span aria-hidden="true" data-rulebook-icon>☆</span><span>Закладка</span></button>
-<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" id="rulebookLibraryButton" type="button"><span aria-hidden="true" data-rulebook-icon>▤</span><span>Збережене</span></button>
-<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" id="rulebookSettingsButton" type="button"><span aria-hidden="true" data-rulebook-icon>⚙</span><span>Читання</span></button>
+<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" aria-label="Збережене" title="Збережене" id="rulebookLibraryButton" type="button"><span aria-hidden="true" data-rulebook-icon>▤</span><span>Збережене</span></button>
+<button aria-controls="rulebookDrawer" aria-expanded="false" class="rulebook-tool-button" aria-label="Читання" title="Читання" id="rulebookSettingsButton" type="button"><span aria-hidden="true" data-rulebook-icon>⚙</span><span>Читання</span></button>
 <button aria-controls="rulebookDrawer" aria-expanded="false" aria-label="Налаштувати звуки відкриття книги" aria-pressed="true" class="rulebook-tool-button" id="rulebookSoundButton" type="button"><span aria-hidden="true" data-rulebook-icon>🔊</span><span>Звук</span></button>
 </nav>
 <button aria-label="Закрити довідник" class="rulebook-close-button" id="rulebookClose" type="button">×</button>
@@ -703,7 +724,7 @@
 </div>
 <p class="info-drawer-description" id="infoDrawerDescription">Натисніть «Опис» біля характеристики, щоб прочитати пояснення тут.</p>
 </aside>
-<div class="toast hidden" id="toast"></div>
+<div class="toast hidden" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script src="rulebook/rulebook-config.js?stage=36-40"></script>
 <script src="rulebook/data/rulebook-fallback.js?stage=36-40"></script>
 <script src="rulebook/rulebook-loader.js?stage=36-40"></script>
@@ -715,6 +736,7 @@
 <script src="rulebook/rulebook-audio.js?stage=36-40"></script>
 <script src="rulebook/rulebook-feedback.js?stage=36-40"></script>
 <script src="rulebook/page-turn.js?stage=36-40"></script>
+<script src="rulebook/page-pagination.js?stage=36-40"></script>
 <script src="rulebook/rulebook-shell.js?stage=36-40"></script>
 <script src="app.js?stage7-v=ui6-stage6-council"></script>
 </body>

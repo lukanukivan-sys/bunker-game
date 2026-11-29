@@ -30,7 +30,7 @@ async function state(room, session = room) {
   return (await api(`/api/rooms/${room.code}/state?playerId=${session.playerId}&token=${session.token}`)).payload;
 }
 async function create() {
-  const room = (await api("/api/rooms/create", "POST", { name: "Host", mode: "classic", setting: "modern", scenarioMode: "procedural", capacity: 3, rounds: 3, revealsPerRound: 2, characterSetMode: "extended" })).payload;
+  const room = (await api("/api/rooms/create", "POST", { name: "Host", mode: "advanced", advancedModules: [], setting: "modern", scenarioMode: "procedural", capacity: 3, rounds: 3, revealsPerRound: 2, characterSetMode: "extended" })).payload;
   room.sessions = [room];
   for (let index = 2; index <= 4; index += 1) {
     const joined = (await api("/api/rooms/join", "POST", { code: room.code, name: `P${index}` })).payload;

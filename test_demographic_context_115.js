@@ -30,7 +30,7 @@ async function action(code, session, actionName, extra = {}) {
 async function state(code, session) { return api(`/api/rooms/${code}/state?playerId=${session.playerId}&token=${session.token}`); }
 async function makeGame(demographicsEnabled, characterSetMode = "extended", customCharacterKeys = []) {
   const host = await api("/api/rooms/create", "POST", {
-    name: `Host-${demographicsEnabled}`, mode: "classic", setting: "modern", capacity: 3,
+    name: `Host-${demographicsEnabled}`, mode: "advanced", advancedModules: [], setting: "modern", capacity: 3,
     rounds: 4, revealsPerRound: 2, demographicsEnabled, characterSetMode, customCharacterKeys
   });
   for (let i = 2; i <= 4; i += 1) {

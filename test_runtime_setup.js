@@ -1,5 +1,13 @@
 "use strict";
 
+// Windows child.kill("SIGTERM") cannot run the server's shutdown handlers.
+// Test-only IPC requests invoke those same handlers before the process exits.
+if (process.env.NODE_ENV === "test" && process.send) {
+  process.on("message", (message) => {
+    if (message?.type === "test-shutdown") process.emit("SIGTERM");
+  });
+}
+
 // Node's built-in fetch may retain keep-alive sockets on Windows after a test has
 // already stopped its child server. Test requests do not benefit from pooling,
 // so force connection closure for deterministic process shutdown.

@@ -20,7 +20,7 @@ function memoryStorage() {
 
 const storage = memoryStorage();
 let now = 1_000;
-const feedback = feedbackApi.createRulebookFeedback({ storage, version: "0.8.0-rc.1", now: () => ++now });
+const feedback = feedbackApi.createRulebookFeedback({ storage, version: "0.8.0-rc.2", now: () => ++now });
 assert.equal(feedback.isEnabled(), false);
 assert.equal(feedback.recordOpen(), false);
 feedback.setEnabled(true);
@@ -69,7 +69,7 @@ assert(missingRuntime.errors.some((item) => item.includes("runtime JSON")));
 
 const rc = validateRulebookGate("rc");
 assert.deepEqual(rc.errors, [], rc.errors.join("\n"));
-assert.equal(rc.stats.rulebookVersion, "0.8.0-rc.1");
+assert.equal(rc.stats.rulebookVersion, "0.8.0-rc.2");
 assert.equal(rc.stats.scenarios, 10);
 assert.equal(rc.stats.openBlockers, 8);
 assert.equal(rc.stats.acceptanceStatus, "pending");

@@ -20,7 +20,7 @@
 - Маніфест: `rulebook-manifest-v1`
 - Runtime schema: `rulebook-runtime-v1`
 - Карта книги: `rulebook-book-map-v1`
-- Версія довідника: `0.8.0-rc.1`
+- Версія довідника: `0.8.0-rc.2`
 - Мова: `uk-UA`
 
 Runtime bundle збирається детерміновано з файлів `docs/rulebook`. SHA-256 digest дозволяє перевірити редакцію, а локальний fallback відкриває ту саму перевірену версію, якщо окремий JSON-запит недоступний.

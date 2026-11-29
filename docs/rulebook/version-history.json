@@ -2,14 +2,21 @@
   "schema": "rulebook-version-history-v1",
   "current": {
     "productVersion": "1.2.11",
-    "rulebookVersion": "0.8.0-rc.1",
+    "rulebookVersion": "0.8.0-rc.2",
     "manifestSchema": "rulebook-manifest-v1",
     "runtimeSchema": "rulebook-runtime-v1",
     "bookMapSchema": "rulebook-book-map-v1",
     "locale": "uk-UA",
-    "updatedAt": "2026-07-24"
+    "updatedAt": "2026-11-29"
   },
   "entries": [
+    {
+      "rulebookVersion": "0.8.0-rc.2",
+      "productVersion": "1.2.11",
+      "date": "2026-11-29",
+      "status": "release-candidate",
+      "summary": "Книжкова палітурка й теплий папір, швидкий вхід у просту класику, актуальна схема раунду, порядок розкриттів та короткий фінал."
+    },
     {
       "rulebookVersion": "0.8.0-rc.1",
       "productVersion": "1.2.11",

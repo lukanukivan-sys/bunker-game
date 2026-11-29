@@ -46,7 +46,7 @@ async function stop() {
 
 (async () => {
   start(); await ready();
-  const host = await api("/api/rooms/create", "POST", { name: "Хост", mode: "classic", setting: "modern", scenarioMode: "procedural", capacity: 3, rounds: 2, revealsPerRound: 1, absurdity: 2 });
+  const host = await api("/api/rooms/create", "POST", { name: "Хост", mode: "advanced", advancedModules: [], setting: "modern", scenarioMode: "procedural", capacity: 3, rounds: 2, revealsPerRound: 1, absurdity: 2 });
   const sessions = [host];
   for (let i = 2; i <= 4; i += 1) {
     const joined = await api("/api/rooms/join", "POST", { code: host.code, name: `Гравець ${i}` });

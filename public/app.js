@@ -3,7 +3,7 @@
 const ABSURDITY = ["0 — серйозно", "1 — трохи дивного", "2 — збалансовано", "3 — багато гумору", "4 — повний хаос"];
 const AUTOMATION_LABELS = { off: "Ручне ведення", assist: "Допоміжний режим", auto: "Автоматичний ведучий" };
 const MODE_INFO = {
-  classic: { name: "Класичний відбір", description: "Соціальний відбір без ресурсних операцій: відкриття → обговорення → криза → рішення громади.", elimination: true, loop: ["Розкриття", "Обговорення", "Криза", "Рішення", "Наслідки"] },
+  classic: { name: "Класичний відбір", description: "Відкривайте будь-які характеристики в межах ліміту, обговорюйте та голосуйте за місце у сховищі. Без криз, впливу й тиску.", elimination: true, loop: ["Розкриття", "Обговорення", "Голосування", "Підсумок раунду"] },
   survival: { name: "Спільне виживання", description: "Кооператив без вигнання: команда одразу бачить практичний профіль одне одного й проходить планування, операції та кризу.", elimination: false, loop: ["Планування", "Операції", "Криза", "Наслідки"] },
   factions: { name: "Фракції та зрадники", description: "Соціальна дедукція без експедицій: відкриття → переговори → інтриги → рішення громади.", elimination: true, loop: ["Розкриття", "Переговори", "Інтриги", "Рішення", "Наслідки"] },
   advanced: { name: "Розширена гра", description: "Модульний режим: базовий відбір доповнюється максимум двома системами, які змінюють цикл і доступні дії.", elimination: true, loop: ["Розкриття", "Обговорення", "Криза", "Рішення", "Наслідки"] }
@@ -313,6 +313,7 @@ let pollFailureCount = 0;
 let recoveryPollTimer = null;
 let toastTimer = null;
 let requestBusy = false;
+let roomFormBusy = false;
 let renderDeferred = false;
 let controlsLockedUntil = 0;
 let deferredRenderTimer = null;
@@ -320,6 +321,9 @@ let discussionTicker = null;
 let lastEventModalId = null;
 let pendingEventChoiceId = null;
 let pendingJudgementChoice = null;
+let pendingJudgementContext = null;
+let pendingRevealContext = null;
+let pendingRevealKeys = [];
 const expandedEliminatedPlayers = new Set();
 let activeGameTab = localStorage.getItem("shelter100-game-tab") || "turn";
 let activeLogFilter = "key";
@@ -375,20 +379,24 @@ function selectGameTab(tab, options = {}) {
   try { localStorage.setItem("shelter100-game-tab", nextTab); } catch {}
   document.querySelectorAll("[data-game-tab-button]").forEach((button) => {
     const active = button.dataset.gameTabButton === nextTab;
+    const newlyActive = active && !button.classList.contains("active");
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", active ? "true" : "false");
     button.tabIndex = active ? 0 : -1;
+    if (newlyActive && $("gameTabs").scrollWidth > $("gameTabs").clientWidth) {
+      $("gameTabs").scrollTo({ left: button.offsetLeft - ($("gameTabs").clientWidth - button.offsetWidth) / 2, behavior: "instant" });
+    }
   });
   document.querySelectorAll("[data-game-tab-panel]").forEach((panel) => {
     panel.classList.toggle("game-tab-hidden", panel.dataset.gameTabPanel !== nextTab);
   });
-  if (options.scroll) $("gameTabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (options.scroll) document.querySelector(`[data-game-tab-panel="${nextTab}"]:not(.hidden)`)?.scrollIntoView({ behavior: "instant", block: "start" });
 }
 function bindGameTabs() {
   document.querySelectorAll("[data-game-tab-button]").forEach((button) => {
     if (button.dataset.tabBound === "1") return;
     button.dataset.tabBound = "1";
-    button.addEventListener("click", () => selectGameTab(button.dataset.gameTabButton));
+    button.addEventListener("click", () => selectGameTab(button.dataset.gameTabButton, { scroll: true }));
     button.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       const visible = [...document.querySelectorAll("[data-game-tab-button]:not(.hidden)")];
@@ -397,7 +405,7 @@ function bindGameTabs() {
       event.preventDefault();
       const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? visible.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + visible.length) % visible.length;
       visible[nextIndex].focus();
-      selectGameTab(visible[nextIndex].dataset.gameTabButton);
+      selectGameTab(visible[nextIndex].dataset.gameTabButton, { scroll: true });
     });
   });
 }
@@ -443,7 +451,7 @@ function getCurrentActionModel() {
       negotiation: "Домовляйтеся, формуйте союзи й перевіряйте заяви інших учасників.",
       intrigue: "Скористайтеся прихованою рольовою дією або підготуйтеся до голосування.",
       investigation: "Зіставте докази та приватні висновки, не розкриваючи зайвого.",
-      discussion: "Порівняйте відкриті характеристики й підготуйтеся до кризи."
+      discussion: game.features?.simpleClassic ? "Порівняйте відкриті характеристики, поясніть свою користь і підготуйтеся до голосування." : "Порівняйте відкриті характеристики й підготуйтеся до кризи."
     };
     return { title: PHASES[game.phase]?.[0] || "Соціальна фаза", text: phaseText[game.phase] || PHASES[game.phase]?.[1], badge: PHASES[game.phase]?.[0] || "Фаза", tone: "", targetTab: game.phase === "investigation" ? "investigation" : "group", button: game.phase === "investigation" ? "Відкрити розслідування" : "Переглянути групу", required: false, steps: [{ label: "Обговорити ситуацію", state: "optional" }, ...(game.phase === "intrigue" && game.features?.hiddenRoles ? [{ label: "Таємна рольова дія", state: privateData.roleActionUsed ? "done" : "optional" }] : [])] };
   }
@@ -763,11 +771,13 @@ function bindInfoButtons(root = document) {
 }
 function toast(message, error = false) {
   const node = $("toast");
+  node.setAttribute("role", error ? "alert" : "status");
+  node.setAttribute("aria-live", error ? "assertive" : "polite");
   node.textContent = message;
   node.classList.toggle("error", error);
   node.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => node.classList.add("hidden"), 3600);
+  toastTimer = setTimeout(() => node.classList.add("hidden"), error ? 8000 : 3600);
 }
 function saveSession(value) {
   session = value;
@@ -830,7 +840,7 @@ async function api(path, options = {}) {
   return payload;
 }
 async function sendAction(action, extra = {}) {
-  if (!session || requestBusy) return;
+  if (!session || requestBusy) return false;
   requestBusy = true;
   pollAbortController?.abort();
   try {
@@ -841,8 +851,10 @@ async function sendAction(action, extra = {}) {
     state = payload;
     pollFailureCount = 0;
     render(true);
+    return true;
   } catch (error) {
     toast(error.message, true);
+    return false;
   } finally {
     requestBusy = false;
     if (pollingActive) schedulePoll(80);
@@ -938,7 +950,7 @@ function startPolling() {
   stopPolling();
   pollingActive = true;
   pollFailureCount = 0;
-  schedulePoll(0);
+  return poll();
 }
 function render(force = false) {
   if (!state) return;
@@ -1150,7 +1162,7 @@ function renderScenarioPriorities(priorities) {
   $("scenarioPriorityNeeds").innerHTML = scenarioPriorityItemsHtml(priorities.needs, "need");
   $("scenarioPriorityConditions").innerHTML = scenarioPriorityItemsHtml(priorities.conditions, "condition");
   const risk = priorities.longTermRisk;
-  $("scenarioPriorityLongTerm").innerHTML = `<div><small>1 довгостроковий ризик</small><strong>${escapeHtml(risk.title || "Невідомий ризик")}</strong></div><p>${escapeHtml(risk.detail || "")}</p>`;
+  $("scenarioPriorityLongTerm").innerHTML = `<div><strong>${escapeHtml(risk.title || "Невідомий ризик")}</strong></div><p>${escapeHtml(risk.detail || "")}</p>`;
 }
 function campaignEffectText(effects = {}) {
   return Object.entries(effects).map(([key, value]) => {
@@ -1202,9 +1214,10 @@ function renderShelter(game) {
   const moduleCards = modules ? [
     ["Причина", modules.cause], ["Масштаб", modules.scale], ["Загроза", modules.threat], ["Ізоляція", modules.isolation]
   ].map(([label, value]) => `<div><small>${escapeHtml(label)}</small><strong>${escapeHtml(value || "—")}</strong></div>`).join("") : "";
-  const ruleCard = game.settingRule ? `<div class="setting-rule-card"><small>Правило сетингу</small><strong>${escapeHtml(game.settingRule.name)}</strong><p>${escapeHtml(game.settingRule.description)}</p></div>` : "";
-  $("catastropheModules").innerHTML = moduleCards + ruleCard;
-  $("catastropheModules").classList.toggle("hidden", !modules && !game.settingRule);
+  $("catastropheModules").innerHTML = moduleCards;
+  $("catastropheModules").classList.toggle("hidden", !modules);
+  $("catastropheSettingRule").innerHTML = game.settingRule ? `<small>Правило сетингу</small><strong>${escapeHtml(game.settingRule.name)}</strong><p>${escapeHtml(game.settingRule.description)}</p>` : "";
+  $("catastropheSettingRule").classList.toggle("hidden", !game.settingRule);
   renderScenarioPriorities(game.scenarioPriorities);
   const complication = game.catastrophe.complication;
   $("catastropheComplication").classList.toggle("hidden", !complication);
@@ -1219,10 +1232,11 @@ function renderShelter(game) {
   const roomCount = Number(game.shelter.roomCount || 0);
   const area = Number(game.shelter.areaM2 || 0).toLocaleString("uk-UA");
   $("shelterFacts").innerHTML = `
-    <span><small>Площа комплексу</small><strong>${area} м²</strong></span>
+    <span class="primary"><small>Місць у фінальній групі</small><strong>${game.shelter.selectionCapacity || game.shelter.capacity} ос.</strong><em>${game.features?.elimination ? "За ці місця змагаються гравці" : "Місця для всієї команди"}</em></span>
+    <span><small>Проєктна місткість комплексу</small><strong>${game.shelter.residentCapacity || game.shelter.capacity} ос.</strong><em>Інженерна межа комплексу</em></span>`;
+  $("shelterCounts").innerHTML = `
+    <span><small>Площа</small><strong>${area} м²</strong></span>
     <span><small>Приміщення</small><strong>${roomCount}</strong></span>
-    <span><small>Проєктна місткість</small><strong>${game.shelter.residentCapacity || game.shelter.capacity} ос.</strong></span>
-    <span><small>Фінальна група</small><strong>${game.shelter.selectionCapacity || game.shelter.capacity} ос.</strong></span>
     <span><small>Позиції провіанту</small><strong>${(game.shelter.provisions || []).length}</strong></span>`;
   $("shelterRooms").innerHTML = (game.shelter.rooms || []).map((roomInfo) => `
     <div class="room-item"><span>${escapeHtml(roomInfo.name)}</span><strong>${Number(roomInfo.count) > 1 ? `×${roomInfo.count}` : "1"}</strong></div>`).join("") || '<p class="muted">План приміщень відсутній.</p>';
@@ -1231,10 +1245,24 @@ function renderShelter(game) {
       <span><small>${escapeHtml(PROVISION_LABELS[item.category] || item.category)}</small><strong>${escapeHtml(item.name)}</strong>${item.note ? `<em>${escapeHtml(item.note)}</em>` : ""}</span>
       <b>${Number(item.amount).toLocaleString("uk-UA")} ${escapeHtml(item.unit)}</b>
     </div>`).join("") || '<p class="muted">Маніфест провіанту відсутній.</p>';
+  const weakFlag = (value) => {
+    const tone = resourceToneClass(value);
+    return tone === "critical" ? "Слабке місце — критично" : tone === "warning" ? "Слабке місце" : "";
+  };
   $("resources").innerHTML = Object.entries(game.shelter.resources).map(([key, value]) => `
-    <div class="resource" ${state.self.isHost ? `title="Точне значення: ${Number(value)}%"` : ""}><small>${RESOURCE_LABELS[key] || key}</small><strong class="${resourceToneClass(value)}">${resourceLevel(value)}</strong>${state.self.isHost ? `<span>${Number(value)}%</span>` : ""}</div>`).join("");
-  $("modules").innerHTML = game.shelter.modules.map((module) => `
-    <div class="module" title="${escapeHtml(module.description || "")}${state.self.isHost ? ` Точний стан: ${Number(module.condition)}%.` : ""}"><span><strong>${escapeHtml(module.name)}</strong><small>${resourceLevel(module.condition)}${state.self.isHost ? ` · ${Number(module.condition)}%` : ""}</small></span><div class="progress qualitative-progress"><span class="${resourceToneClass(module.condition)}" style="width:${Math.max(10, Math.min(100, Math.round(Number(module.condition) / 20) * 20))}%"></span></div></div>`).join("");
+    <div class="resource"><small>${RESOURCE_LABELS[key] || key}</small><strong class="${resourceToneClass(value)}">${resourceLevel(value)}</strong>${weakFlag(value) ? `<em class="status-flag">${weakFlag(value)}</em>` : ""}${state.self.isHost ? `<span>${Number(value)}%</span>` : ""}</div>`).join("");
+  const moduleContainer = $("modules");
+  const expandedModules = new Set(moduleContainer.dataset.room === state.code
+    ? [...moduleContainer.querySelectorAll("details[open]")].map((node) => node.dataset.module) : []);
+  moduleContainer.dataset.room = state.code;
+  moduleContainer.innerHTML = game.shelter.modules.map((module) => `
+    <div class="module"><span><strong>${escapeHtml(module.name)}</strong><small>${resourceLevel(module.condition)}${state.self.isHost ? ` · ${Number(module.condition)}%` : ""}</small></span>${weakFlag(module.condition) ? `<em class="status-flag">${weakFlag(module.condition)}</em>` : ""}<div class="progress qualitative-progress"><span class="${resourceToneClass(module.condition)}" style="width:${Math.max(10, Math.min(100, Math.round(Number(module.condition) / 20) * 20))}%"></span></div>${module.description ? `<details class="module-details" data-module="${escapeHtml(module.id || module.name)}" ${expandedModules.has(module.id || module.name) ? "open" : ""}><summary>Що це</summary><p>${escapeHtml(module.description)}</p></details>` : ""}</div>`).join("");
+  const weakNames = [
+    ...Object.entries(game.shelter.resources).filter(([, value]) => resourceToneClass(value) !== "good").map(([key, value]) => `${RESOURCE_LABELS[key] || key} (${resourceLevel(value).toLowerCase()})`),
+    ...game.shelter.modules.filter((module) => resourceToneClass(module.condition) !== "good").map((module) => `${module.name} (${resourceLevel(module.condition).toLowerCase()})`)
+  ];
+  $("shelterWeakSummary").textContent = weakNames.length ? `Слабкі місця: ${weakNames.join(", ")}.` : "Явних слабких місць у запасах і системах немає.";
+  $("shelterWeakSummary").classList.toggle("is-clear", !weakNames.length);
   const assets = [];
   if (game.shelter.allies) assets.push(`Союзники: ${game.shelter.allies}`);
   if (game.shelter.assets.length) assets.push(...game.shelter.assets.map(assetText));
@@ -1307,31 +1335,55 @@ function renderRevealStrategy() {
   $("revealRequestButton").onclick = () => sendAction("request_reveal_category", { targetId: $("revealRequestTarget").value, key: $("revealRequestKey").value });
 }
 
+function newlyRevealedKeys(container, playerId, keys) {
+  const context = `${state.code}:${playerId}`;
+  const previous = container.dataset.revealContext === context
+    ? new Set([...container.querySelectorAll('[data-reveal-key][data-revealed="true"]')].map((node) => node.dataset.revealKey))
+    : null;
+  container.dataset.revealContext = context;
+  return new Set(previous ? keys.filter((key) => !previous.has(key)) : []);
+}
+function syncPendingRevealKeys() {
+  const context = JSON.stringify([state.code, state.self.id, state.game.round, state.game.phase]);
+  if (context !== pendingRevealContext) pendingRevealKeys = [];
+  pendingRevealContext = context;
+  const privateData = state.self.privateCharacter;
+  const remaining = Math.max(0, (privateData?.revealLimit || 0) - (privateData?.revealsUsedRound || 0));
+  pendingRevealKeys = pendingRevealKeys.filter((key) => Object.hasOwn(privateData?.values || {}, key) && !privateData?.revealed?.[key]).slice(0, remaining);
+}
+function updateRevealSelection(key, checked, remaining) {
+  pendingRevealKeys = pendingRevealKeys.filter((item) => item !== key);
+  if (checked && pendingRevealKeys.length < remaining) pendingRevealKeys.push(key);
+  return pendingRevealKeys.includes(key);
+}
 function renderPublicPlayers() {
   const totalCharacteristics = Object.keys(state.game?.characterLabels || KEY_LABELS).length;
   $("publicPlayers").innerHTML = state.players.map((player) => {
     const entries = Object.entries(player.revealed || {});
-    const rows = entries.map(([key, raw]) => {
+    const previousCard = [...$("publicPlayers").querySelectorAll('[data-player-id]')].find((node) => node.dataset.playerId === player.id);
+    const newKeys = previousCard ? newlyRevealedKeys(previousCard, player.id, entries.map(([key]) => key)) : new Set();
+    const rows = entries.map(([key, raw], index) => {
       const data = revealedData(raw);
-      return `<button type="button" class="revealed-row info-row" data-open-info data-info-label="${escapeHtml(characterKeyLabel(key))}" data-info-value="${escapeHtml(data.value)}" data-info-description="${escapeHtml(data.description || "Для цієї характеристики окремого опису немає.")}"><span>${escapeHtml(characterKeyLabel(key))}</span><strong>${escapeHtml(data.value)}</strong><b aria-hidden="true">ⓘ</b></button>`;
+      return `<button type="button" class="revealed-row info-row${newKeys.has(key) ? " newly-revealed" : ""}" data-reveal-key="${escapeHtml(key)}" data-revealed="true" data-open-info data-info-label="${escapeHtml(characterKeyLabel(key))}" data-info-value="${escapeHtml(data.value)}" data-info-description="${escapeHtml(data.description || "Для цієї характеристики окремого опису немає.")}"><span class="reveal-sequence" aria-label="Порядок відкриття ${index + 1}">${String(index + 1).padStart(2, "0")}</span><span>${escapeHtml(characterKeyLabel(key))}</span><strong>${escapeHtml(data.value)}</strong><b aria-hidden="true">ⓘ</b></button>`;
     }).join("");
     const medical = player.status?.medical;
     const healthAlreadyRevealed = entries.some(([key]) => key === "health");
-    const medicalRow = medical && (medical.severity > 0 || !healthAlreadyRevealed)
+    const medicalRow = !state.game.features?.simpleClassic && medical && (medical.severity > 0 || !healthAlreadyRevealed)
       ? `<div class="revealed-row medical-public"><span>${medical.severity > 0 ? "Медичний стан" : "Здоров’я"}</span><strong>${escapeHtml(medical.severity > 0 ? `${medical.severityLabel} · ${medical.name}` : medical.name)}</strong></div>`
       : "";
     const statusBadge = player.active ? (player.status?.medicalIsolation ? "Медична ізоляція" : player.status?.detained ? "Ізоляція" : player.status?.silenced ? "Без голосу" : player.connected ? "У грі" : "Офлайн") : player.outsideRole?.name || "Поза сховищем";
-    const header = `<div class="public-card-heading"><div><strong>${escapeHtml(player.name)}</strong><small>${escapeHtml(conditionText(player.status))}</small></div><div class="public-badges"><span class="badge">${entries.length}/${totalCharacteristics}</span>${player.revealCredibility ? `<span class="badge credibility-badge">Відкритість ${player.revealCredibility}</span>` : ""}<span class="badge">${escapeHtml(statusBadge)}</span></div></div>`;
+    const initials = (player.name.match(/[\p{L}\p{N}]+/gu) || []).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase() || "?";
+    const header = `<div class="public-card-heading"><span class="public-avatar" aria-hidden="true">${escapeHtml(initials)}</span><div class="public-player-identity"><strong>${escapeHtml(player.name)}</strong>${state.game.features?.simpleClassic ? "" : `<small>${escapeHtml(conditionText(player.status))}</small>`}</div><div class="public-badges"><span class="badge">${entries.length}/${totalCharacteristics} відкрито</span>${state.game.revealStrategy?.enabled && player.revealCredibility ? `<span class="badge credibility-badge">Відкритість ${player.revealCredibility}</span>` : ""}<span class="badge">${escapeHtml(statusBadge)}</span></div></div>`;
     const body = `<div class="revealed-list legacy-revealed">${rows || '<span class="muted empty-revealed">Ще нічого не відкрито.</span>'}${medicalRow}</div>`;
     const collapsible = !player.active && entries.length >= totalCharacteristics;
     if (collapsible) {
       const open = expandedEliminatedPlayers.has(player.id);
-      return `<details class="public-card eliminated eliminated-collapsible" data-eliminated-player="${escapeHtml(player.id)}" ${open ? "open" : ""}>
+      return `<details class="public-card eliminated eliminated-collapsible" data-player-id="${escapeHtml(player.id)}" data-reveal-context="${escapeHtml(`${state.code}:${player.id}`)}" data-eliminated-player="${escapeHtml(player.id)}" ${open ? "open" : ""}>
         <summary>${header}<span class="collapse-hint">${open ? "Згорнути характеристики" : "Показати всі характеристики"}</span></summary>
         ${body}
       </details>`;
     }
-    return `<article class="public-card ${player.active ? "" : "eliminated"}"><header>${header}</header>${body}</article>`;
+    return `<article class="public-card ${player.active ? "" : "eliminated"}" data-player-id="${escapeHtml(player.id)}" data-reveal-context="${escapeHtml(`${state.code}:${player.id}`)}"><header>${header}</header>${body}</article>`;
   }).join("");
   document.querySelectorAll("[data-eliminated-player]").forEach((details) => {
     details.addEventListener("toggle", () => {
@@ -1349,6 +1401,8 @@ function renderPrivateCharacter() {
   const privateData = state.self.privateCharacter;
   $("privateName").textContent = state.self.name;
   if (!privateData) return;
+  syncPendingRevealKeys();
+  const newKeys = newlyRevealedKeys($("privateCharacter"), state.self.id, Object.keys(privateData.revealed || {}).filter((key) => privateData.revealed[key]));
   const fileNumber = String(state.self.id || state.self.name || "КАНДИДАТ").replace(/[^A-Za-zА-Яа-яІіЇїЄєҐґ0-9]/g, "").slice(-6).toUpperCase() || "КАНДИДАТ";
   $("dossierFileNumber").textContent = `СПРАВА ${fileNumber}`;
   $("privateStatus").textContent = state.self.active ? (privateData.detained ? "В ізоляції" : privateData.silenced ? "Без права голосу" : "Активний") : (privateData.outsideRole?.name || "Поза сховищем");
@@ -1384,9 +1438,9 @@ function renderPrivateCharacter() {
       !isRevealed && pressureKey === key ? "Під тиском" : null,
       !isRevealed && (revealStrategy.sensitiveKeys || []).includes(key) && state.game.round <= 2 ? "+1 вплив за раннє відкриття" : null
     ].filter(Boolean);
-    return `<article class="char-card ${isRevealed ? "revealed" : ""}${strategicClass}${requestedClass}${pressureClass}">
+    return `<article class="char-card ${isRevealed ? "revealed" : ""}${newKeys.has(key) ? " newly-revealed" : ""}${strategicClass}${requestedClass}${pressureClass}" data-reveal-key="${escapeHtml(key)}" data-revealed="${isRevealed}">
       <div class="char-card-top">
-        ${canSelect && !isRevealed ? `<input class="reveal-select" type="checkbox" data-key="${key}" aria-label="Вибрати ${escapeHtml(characterKeyLabel(key))}" />` : ""}
+        ${canSelect && !isRevealed ? `<input class="reveal-select" type="checkbox" data-key="${key}" aria-label="Вибрати ${escapeHtml(characterKeyLabel(key))}" ${pendingRevealKeys.includes(key) ? "checked" : ""} />` : ""}
         <div><p class="eyebrow">${escapeHtml(characterKeyLabel(key))}</p><strong>${escapeHtml(value)}</strong></div>
         <span class="dossier-state" title="${isRevealed ? "Відкрито" : "Засекречено"}" aria-label="${isRevealed ? "Відкрито" : "Засекречено"}">${isRevealed ? "✓" : "⌁"}</span>
       </div>
@@ -1402,14 +1456,15 @@ function renderPrivateCharacter() {
   }).join("");
   bindInfoButtons($("privateCharacter"));
   document.querySelectorAll(".reveal-select").forEach((checkbox) => checkbox.addEventListener("change", () => {
-    const selected = [...document.querySelectorAll(".reveal-select:checked")];
-    if (selected.length > remaining) {
-      checkbox.checked = false;
+    const wanted = checkbox.checked;
+    checkbox.checked = updateRevealSelection(checkbox.dataset.key, wanted, remaining);
+    if (wanted && !checkbox.checked) {
       toast(`Можна вибрати не більше ${remaining}.`, true);
     }
   }));
   $("revealSelectedButton").onclick = () => {
-    const keys = [...document.querySelectorAll(".reveal-select:checked")].map((node) => node.dataset.key);
+    syncPendingRevealKeys();
+    const keys = [...pendingRevealKeys];
     if (!keys.length) return toast("Оберіть характеристики для відкриття.", true);
     sendAction("reveal_many", { keys, strategicChoice: true });
   };
@@ -1675,6 +1730,7 @@ function renderOutsideCampBoard() {
 
 function renderActionPanel() {
   const game = state.game;
+  syncPendingJudgementChoice();
   ["operationsPanel", "eventPanel", "votePanel", "outsidePanel", "waitingPanel"].forEach((id) => $(id).classList.add("hidden"));
   $("waitingPanel").classList.remove("compact-empty-phase");
   if (game.phase === "operations") {
@@ -1692,7 +1748,7 @@ function renderActionPanel() {
         negotiation: "Домовляйтеся, обмінюйтеся предметами й формуйте союзи.",
         intrigue: "Приховані рольові дії доступні з картки персонажа.",
         investigation: "Перейдіть до вкладки розслідування для приватної перевірки.",
-        discussion: "Обговоріть відкриті характеристики й підготуйтеся до кризи."
+        discussion: game.features?.simpleClassic ? "Обговоріть відкриті характеристики й визначте, хто отримає місце у сховищі." : "Обговоріть відкриті характеристики й підготуйтеся до кризи."
       };
       $("waitingText").textContent = descriptions[game.phase] || PHASES[game.phase]?.[1] || "Обговоріть ситуацію.";
     }
@@ -1746,20 +1802,23 @@ function renderActionPanel() {
         const selfBlocked = selfTarget && !allowSoloSelfVote;
         return `<button class="choice council-candidate runoff-choice ${selected ? "selected" : ""}" data-runoff-target="${escapeHtml(option.targetId)}" data-runoff-sanction="${escapeHtml(option.sanction)}" ${cannotVote || selfBlocked ? "disabled" : ""}><span class="council-candidate-number">${String(index + 1).padStart(2, "0")}</span><div class="council-candidate-main"><strong>${escapeHtml(option.label)}</strong><small>${selfBlocked ? "Не можна голосувати за себе" : selfTarget ? "DEV-соло: дозволене самоголосування" : `Перший підрахунок: ${Number(option.count || 0)} голосів`}</small><div class="council-facts">${player ? publicRevealPreview(player) : ""}</div></div><span class="council-selection-mark">${selected ? "✓" : ""}</span></button>`;
       }).join("");
-      document.querySelectorAll("[data-runoff-target]").forEach((button) => button.onclick = () => setPendingJudgementChoice(button.dataset.runoffTarget, button.dataset.runoffSanction, button));
+      $("eliminationChoices").querySelectorAll("[data-runoff-target]").forEach((button) => button.onclick = () => setPendingJudgementChoice(button.dataset.runoffTarget, button.dataset.runoffSanction, button));
     } else {
       const candidates = state.players.filter((player) => player.active && (allowSoloSelfVote || player.id !== state.self.id));
-      const currentSanction = $("voteSanction").value;
       const skipSelected = pendingJudgementChoice ? pendingJudgementChoice.targetId === "__skip__" : ownVote?.targetId === "__skip__";
       const skip = `<button class="choice council-candidate skip-choice ${skipSelected ? "selected" : ""}" data-target="__skip__" ${cannotVote ? "disabled" : ""}><span class="council-candidate-number">00</span><div class="council-candidate-main"><strong>Без санкцій</strong><small>Залишити склад групи без змін цього раунду.</small><div class="council-facts"><span class="council-empty">Рішення без цілі</span></div></div><span class="council-selection-mark">${skipSelected ? "✓" : ""}</span></button>`;
       $("eliminationChoices").innerHTML = skip + candidates.map((player, index) => {
         const selected = pendingJudgementChoice ? pendingJudgementChoice.targetId === player.id : ownVote?.targetId === player.id;
         return `<button class="choice council-candidate ${selected ? "selected" : ""}" data-target="${escapeHtml(player.id)}" ${cannotVote ? "disabled" : ""}><span class="council-candidate-number">${String(index + 1).padStart(2, "0")}</span><div class="council-candidate-main"><div class="council-candidate-title"><strong>${escapeHtml(player.name)}</strong><span>${escapeHtml(conditionText(player.status))}</span></div>${player.id === state.self.id && allowSoloSelfVote ? '<small class="solo-self-vote-note">DEV-соло: можна проголосувати за себе</small>' : ''}<div class="council-facts">${publicRevealPreview(player)}</div></div><span class="council-selection-mark">${selected ? "✓" : ""}</span></button>`;
       }).join("");
-      document.querySelectorAll("[data-target]").forEach((button) => button.onclick = () => setPendingJudgementChoice(button.dataset.target, button.dataset.target === "__skip__" ? "none" : $("voteSanction").value, button));
+      $("eliminationChoices").querySelectorAll("[data-target]").forEach((button) => button.onclick = () => setPendingJudgementChoice(button.dataset.target, button.dataset.target === "__skip__" ? "none" : $("voteSanction").value, button));
       $("voteSanction").onchange = () => {
         pendingJudgementChoice = null;
-        document.querySelectorAll("[data-target]").forEach((item) => item.classList.remove("selected"));
+        $("eliminationChoices").querySelectorAll("[data-target]").forEach((item) => {
+          item.classList.remove("selected");
+          const mark = item.querySelector(".council-selection-mark");
+          if (mark) mark.textContent = "";
+        });
         $("voteConfirmButton").disabled = true;
         $("voteConfirmSummary").textContent = "Оберіть кандидата або варіант без санкцій";
       };
@@ -1768,12 +1827,8 @@ function renderActionPanel() {
     const voteConfirmSummary = $("voteConfirmSummary");
     if (voteConfirm) {
       voteConfirm.classList.toggle("hidden", cannotVote);
-      voteConfirm.disabled = !pendingJudgementChoice;
-      voteConfirm.onclick = () => {
-        if (!pendingJudgementChoice) return;
-        sendAction("elimination_vote", pendingJudgementChoice);
-        pendingJudgementChoice = null;
-      };
+      voteConfirm.disabled = cannotVote || !pendingJudgementChoice;
+      voteConfirm.onclick = confirmPendingJudgementChoice;
     }
     if (voteConfirmSummary && !pendingJudgementChoice) {
       voteConfirmSummary.textContent = ownVote ? "Ваш попередній голос зафіксовано. Можна обрати інший варіант." : "Оберіть кандидата або варіант без санкцій";
@@ -1785,11 +1840,10 @@ function renderActionPanel() {
     $("appealReturnBox").classList.toggle("hidden", !appeals.length);
     if (appeals.length) {
       const returnVote = game.returnVote || "__skip__";
-      $("appealChoices").innerHTML = `<button class="choice skip-choice ${returnVote === "__skip__" ? "selected" : ""}" data-return-target="__skip__" ${cannotVote ? "disabled" : ""}>Не повертати нікого</button>` + appeals.map((appeal) => `<button class="choice ${returnVote === appeal.playerId ? "selected" : ""}" data-return-target="${appeal.playerId}" ${cannotVote ? "disabled" : ""}><strong>Повернути ${escapeHtml(appeal.name)}</strong><small>${escapeHtml(appeal.text)}</small></button>`).join("");
-      document.querySelectorAll("[data-return-target]").forEach((button) => button.onclick = () => sendAction("return_vote", { targetId: button.dataset.returnTarget }));
+      $("appealChoices").innerHTML = `<button class="choice skip-choice ${returnVote === "__skip__" ? "selected" : ""}" data-return-target="__skip__" ${cannotVote ? "disabled" : ""}>Не повертати нікого</button>` + appeals.map((appeal) => `<button class="choice ${returnVote === appeal.playerId ? "selected" : ""}" data-return-target="${escapeHtml(appeal.playerId)}" ${cannotVote ? "disabled" : ""}><strong>Повернути ${escapeHtml(appeal.name)}</strong><small>${escapeHtml(appeal.text)}</small></button>`).join("");
+      $("appealChoices").querySelectorAll("[data-return-target]").forEach((button) => button.onclick = () => sendAction("return_vote", { targetId: button.dataset.returnTarget }));
     }
   } else {
-    pendingJudgementChoice = null;
     $("waitingPanel").classList.remove("hidden");
     $("waitingTitle").textContent = PHASES[game.phase][0];
     $("waitingText").textContent = PHASES[game.phase][1];
@@ -1805,9 +1859,39 @@ function publicRevealPreview(player, limit = 3) {
     return `<span class="council-fact"><small>${escapeHtml(characterKeyLabel(key))}</small><b>${escapeHtml(data.value)}</b></span>`;
   }).join("");
 }
+function syncPendingJudgementChoice() {
+  const game = state?.game;
+  const runoff = game?.judgement?.runoff;
+  const context = JSON.stringify([state?.code, state?.self?.id, game?.round, game?.phase, runoff?.active ? runoff.attempt || 2 : 1]);
+  if (context !== pendingJudgementContext || game?.phase !== "elimination") pendingJudgementChoice = null;
+  pendingJudgementContext = context;
+  if (!pendingJudgementChoice) return;
+  const { targetId, sanction } = pendingJudgementChoice;
+  const self = state.self;
+  const soloSelfVote = state.settings?.soloTestMode === true && state.players.filter((player) => player.active).length === 1;
+  const validTarget = targetId === "__skip__" || state.players.some((player) => player.id === targetId && player.active && (player.id !== self.id || soloSelfVote));
+  const validRunoff = !runoff?.active || runoff.options.some((option) => option.targetId === targetId && option.sanction === sanction);
+  if (!self.active || self.privateCharacter?.detained || self.privateCharacter?.silenced || !validTarget || !validRunoff) pendingJudgementChoice = null;
+}
+async function confirmPendingJudgementChoice() {
+  syncPendingJudgementChoice();
+  if (!pendingJudgementChoice) return;
+  const choice = pendingJudgementChoice;
+  $("voteConfirmButton").disabled = true;
+  const sent = await sendAction("elimination_vote", choice);
+  if (sent && pendingJudgementChoice === choice) pendingJudgementChoice = null;
+  if (state) render(true);
+}
 function setPendingJudgementChoice(targetId, sanction, button) {
+  syncPendingJudgementChoice();
   pendingJudgementChoice = { targetId, sanction };
-  document.querySelectorAll("[data-target], [data-runoff-target]").forEach((item) => item.classList.toggle("selected", item === button));
+  syncPendingJudgementChoice();
+  if (!pendingJudgementChoice) return;
+  $("eliminationChoices").querySelectorAll("[data-target], [data-runoff-target]").forEach((item) => {
+    item.classList.toggle("selected", item === button);
+    const mark = item.querySelector(".council-selection-mark");
+    if (mark) mark.textContent = item === button ? "✓" : "";
+  });
   const confirm = $("voteConfirmButton");
   const summary = $("voteConfirmSummary");
   if (confirm) confirm.disabled = false;
@@ -1981,11 +2065,12 @@ function renderGame() {
   const game = state.game;
   renderGenerationPanel("game");
   renderShelter(game);
-  const [phaseLabel, phaseHelp] = PHASES[game.phase] || [game.phaseInfo?.label || "Фаза", game.phaseInfo?.purpose || ""];
+  const loop = game.phaseLoop || game.features?.phaseLoop || [];
+  const classicPhase = game.features?.simpleClassic && loop.find((item) => item.code === game.phase);
+  const [phaseLabel, phaseHelp] = classicPhase ? [classicPhase.label, classicPhase.purpose] : PHASES[game.phase] || [game.phaseInfo?.label || "Фаза", game.phaseInfo?.purpose || ""];
   $("phaseTitle").textContent = `Раунд ${game.round}/${game.maxRounds} · ${phaseLabel}`;
   $("phaseHelp").textContent = phaseHelp;
   $("phaseBadge").textContent = phaseLabel;
-  const loop = game.phaseLoop || game.features?.phaseLoop || [];
   $("phaseLoopTrack").innerHTML = loop.map((item) => `<span class="${item.code === game.phase ? "active" : ""}"><b>${item.order}</b>${escapeHtml(item.label)}</span>`).join('<i>→</i>');
   renderHostControls();
   renderDiscussionTimer();
@@ -2032,6 +2117,8 @@ function renderFinal() {
   $("finalVerdict").textContent = final.verdict;
   $("finalScore").textContent = `${final.score}`;
   $("finalDescription").textContent = final.description;
+  const victory = state.game.victorySummary;
+  $("finalQuickResult").textContent = [victory?.group?.status ? `Група: ${victory.group.status}` : "", victory?.personal?.status ? `Ваш персонаж: ${victory.personal.status}` : ""].filter(Boolean).join(" · ");
   $("finalMetrics").innerHTML = (final.summaryStats || []).map((item) => `<article class="final-metric"><small>${escapeHtml(item.label)}</small><strong>${escapeHtml(item.value)}</strong><span>${escapeHtml(item.note || "")}</span></article>`).join("");
   const layers = final.scoreLayers || { directScore: final.directScore ?? final.score, finalScore: final.score, forecastMin: final.forecastRange?.min, forecastMax: final.forecastRange?.max };
   const forecastText = Number.isFinite(Number(layers.forecastMin)) && Number.isFinite(Number(layers.forecastMax)) ? `${Number(layers.forecastMin)}–${Number(layers.forecastMax)}/100` : "Немає даних";
@@ -2313,9 +2400,30 @@ $("gameCopyGenerationBundle")?.addEventListener("click", () => {
 Відбиток: ${generation.fingerprint || "—"}`, "Дані генерації");
 });
 $("absurdity").addEventListener("input", () => { $("absurdityText").textContent = ABSURDITY[Number($("absurdity").value)]; });
-$("createForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  try {
+function bindRoomForm(id, pendingLabel, submit) {
+  const form = $(id);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (roomFormBusy) return;
+    roomFormBusy = true;
+    const button = form.querySelector('button[type="submit"]');
+    const label = button.textContent;
+    const controls = [...document.querySelectorAll('#createForm button[type="submit"], #joinForm button[type="submit"]')];
+    const disabled = controls.map((control) => control.disabled);
+    controls.forEach((control) => { control.disabled = true; });
+    form.setAttribute("aria-busy", "true");
+    button.textContent = pendingLabel;
+    try { await submit(); }
+    catch (error) { toast(error.message, true); }
+    finally {
+      roomFormBusy = false;
+      controls.forEach((control, index) => { control.disabled = disabled[index]; });
+      form.removeAttribute("aria-busy");
+      button.textContent = label;
+    }
+  });
+}
+bindRoomForm("createForm", "Створюємо кімнату…", async () => {
     const payload = await api("/api/rooms/create", { method: "POST", body: {
       name: $("createName").value,
       tutorialEnabled: $("tutorialEnabled").checked,
@@ -2345,8 +2453,7 @@ $("createForm").addEventListener("submit", async (event) => {
       ...accountCredentials()
     }});
     saveSession({ code: payload.code, playerId: payload.playerId, token: payload.token, recoveryCode: payload.recoveryCode || null });
-    startPolling();
-  } catch (error) { toast(error.message, true); }
+    await startPolling();
 });
 function normalizeAccessCode(value, maxLength) {
   return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, maxLength);
@@ -2364,9 +2471,7 @@ bindAccessCodeInput("rejoinRoomCode", 6);
 bindAccessCodeInput("rejoinRecoveryCode", 10);
 bindAccessCodeInput("recoveryRequestRoomCode", 6);
 
-$("joinForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  try {
+bindRoomForm("joinForm", "Приєднуємося…", async () => {
     const enteredCode = normalizeAccessCode($("joinCode").value, 10);
     if (enteredCode.length === 10) {
       $("recoveryEntryDetails").open = true;
@@ -2379,8 +2484,7 @@ $("joinForm").addEventListener("submit", async (event) => {
     if (enteredCode.length !== 6) throw new Error("Код кімнати має містити рівно 6 символів.");
     const payload = await api("/api/rooms/join", { method: "POST", body: { name: $("joinName").value, code: enteredCode, ...accountCredentials() } });
     saveSession({ code: payload.code, playerId: payload.playerId, token: payload.token, recoveryCode: payload.recoveryCode || null });
-    startPolling();
-  } catch (error) { toast(error.message, true); }
+    await startPolling();
 });
 async function claimRecoveryRequest(requestData) {
   return api("/api/rooms/recovery-claim", {
@@ -2472,8 +2576,7 @@ $("saveLobbySettings").onclick = () => sendAction("update_settings", {
 });
 async function copyRecoveryCode(scope) {
   const value = state?.sessionManagement?.recoveryCode || state?.self?.recoveryCode || "";
-  try { await navigator.clipboard.writeText(value); toast("Персональний код скопійовано."); }
-  catch { toast(`Персональний код: ${value}`); }
+  await copyGenerationValue(value, "Персональний код");
 }
 function transferHostFrom(scope) {
   const targetId = $(`${scope}HostTransferTarget`)?.value;
@@ -2492,10 +2595,7 @@ function saveHostFailoverFrom(scope) {
   $(`${scope}SaveHostFailover`).onclick = () => saveHostFailoverFrom(scope);
 });
 
-$("roomCode").onclick = async () => {
-  try { await navigator.clipboard.writeText(state.code); toast("Код кімнати скопійовано."); }
-  catch { toast(`Код: ${state.code}`); }
-};
+$("roomCode").onclick = () => copyGenerationValue(state?.code, "Код кімнати");
 $("leaveButton").onclick = () => {
   stopPolling();
   saveSession(null);
@@ -2549,16 +2649,20 @@ function initializeLobbyDrawer() {
 
 function initializeSetupLevels() {
   const customIds = ["setting", "scenarioMode", "rounds", "revealsPerRound", "characterSetMode", "voteSystem", "voteVisibility", "tieRule"];
-  const expertIds = ["tutorialModeCard", "advancedModulesPicker", "campaignSelect", "contentPackSelect", "demographicsCard", "automationMode", "inactivityTimeoutSeconds", "phaseTimeoutSeconds", "hostFailoverEnabled", "hostFailoverSeconds", "generationSeed", "randomizeGenerationSeed"];
+  const expertIds = ["tutorialModeCard", "soloTestModeCard", "advancedModulesPicker", "campaignSelect", "contentPackSelect", "demographicsCard", "automationMode", "inactivityTimeoutSeconds", "phaseTimeoutSeconds", "hostFailoverEnabled", "hostFailoverSeconds", "generationSeed", "randomizeGenerationSeed"];
   const owner = (id) => {
     const node = $(id);
     if (!node) return null;
-    return node.matches("section,[id$='Card']") ? node : node.closest("section,label") || node;
+    return node.closest(".automation-settings-card, .seed-settings-card") || (node.matches("section,[id$='Card']") ? node : node.closest("section,label") || node);
   };
   const customNodes = [...new Set(customIds.map(owner).filter(Boolean))];
   const expertNodes = [...new Set(expertIds.map(owner).filter(Boolean))];
   const applyLevel = (level) => {
-    document.querySelectorAll("[data-setup-level]").forEach((button) => button.classList.toggle("active", button.dataset.setupLevel === level));
+    document.querySelectorAll("[data-setup-level]").forEach((button) => {
+      const active = button.dataset.setupLevel === level;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
     customNodes.forEach((node) => node.classList.toggle("setup-hidden", level === "quick"));
     expertNodes.forEach((node) => node.classList.toggle("setup-hidden", level !== "expert"));
     $("setupLevelNote").textContent = level === "quick" ? "Показано лише параметри, потрібні для швидкого старту." : level === "custom" ? "Доступні правила, тривалість і набір характеристик." : "Відкрито seed, модулі, кампанію, автоматизацію та технічні тайм-аути.";
@@ -2577,8 +2681,13 @@ function initializeSetupLevels() {
     $("gameMode").value = preset.mode; $("setting").value = preset.setting; $("expectedPlayers").value = preset.players; $("capacity").value = preset.capacity; $("rounds").value = preset.rounds; $("revealsPerRound").value = preset.reveals; $("absurdity").value = preset.absurdity; $("voteSystem").value = preset.vote; $("voteVisibility").value = "secret"; $("automationMode").value = preset.automation; $("characterSetMode").value = preset.characterSet || "extended"; renderCharacterSetPicker("create", false);
     renderAdvancedModules("create", preset.mode === "advanced" ? (preset.modules || DEFAULT_ADVANCED_MODULES) : []);
     syncModeFields("create"); $("absurdity").dispatchEvent(new Event("input")); renderConfigurationAnalysis("create");
+    document.querySelectorAll("[data-game-preset]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
     toast(`Застосовано пресет «${button.textContent.trim()}».`);
   }; });
+  document.querySelectorAll("[data-game-preset]").forEach((button) => button.setAttribute("aria-pressed", "false"));
+  $("createForm").addEventListener("input", () => {
+    document.querySelectorAll("[data-game-preset]").forEach((button) => button.setAttribute("aria-pressed", "false"));
+  });
   applyLevel("quick");
 }
 

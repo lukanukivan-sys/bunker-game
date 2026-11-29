@@ -172,24 +172,32 @@
   }
 
   function renderCover(model, page, isBack = false) {
+    const mark = `<span class="rulebook-cover-mark" aria-hidden="true"><i class="rulebook-cover-mark-dial"></i></span>`;
     if (isBack) {
       return `
         <div class="rulebook-cover-copy rulebook-back-cover-copy">
-          <span class="rulebook-cover-mark">⌁</span>
+          ${mark}
           <p class="rulebook-cover-kicker">Система формування групи виживання</p>
           <h2>КІНЕЦЬ ПРОТОКОЛУ</h2>
           <p>Поверніться до гри або відкрийте потрібний розділ через зміст.</p>
           <button class="rulebook-inline-action" data-rulebook-go="front-cover" type="button">До обкладинки</button>
         </div>`;
     }
+    const current = model?.versionHistory?.current || {};
+    const version = current.rulebookVersion || model.manifest.rulebookVersion;
+    const date = current.updatedAt;
+    const edition = [version ? `Видання ${version}` : "", date || ""].filter(Boolean).join(" · ");
     return `
       <div class="rulebook-cover-copy">
-        <span class="rulebook-cover-mark">⌁</span>
-        <p class="rulebook-cover-kicker">Аварійний статут підземного комплексу</p>
-        <h2>${escapeHtml(model.manifest.title || "СХОВИЩЕ")}</h2>
+        ${mark}
+        <p class="rulebook-cover-kicker">Книга правил</p>
+        <h2>${escapeHtml(model.manifest.shortTitle || model.manifest.title || "СХОВИЩЕ")}</h2>
         <p>${escapeHtml(model.manifest.subtitle || "Довідник правил і ведення партії")}</p>
-        <div class="rulebook-cover-edition">Версія правил ${escapeHtml(model.manifest.rulebookVersion || model.manifest.productVersion || "1.2.11")}</div>
-        <button class="rulebook-inline-action" data-rulebook-next type="button">Відкрити книгу</button>
+        <div class="rulebook-cover-actions">
+          <button class="rulebook-inline-action" data-rulebook-next type="button">Відкрити книгу</button>
+          <button class="rulebook-inline-action rulebook-inline-action-quiet" data-rulebook-go="quick-overview" type="button">Класика за хвилину</button>
+        </div>
+        ${edition ? `<p class="rulebook-cover-edition">${escapeHtml(edition)}</p>` : ""}
       </div>`;
   }
 
@@ -221,13 +229,12 @@
     if (!page) return "";
     if (page.id === "round-cycle") {
       const phases = [
-        ["Розкриття", "Відкрийте дозволені характеристики й підтвердьте вибір."],
+        ["Розкриття", "Виберіть будь-які ще приховані характеристики в межах ліміту й підтвердьте вибір."],
         ["Обговорення", "Порівняйте відкриті дані та сформулюйте аргументи."],
-        ["Криза", "Ознайомтеся з проблемою й доступними рішеннями."],
-        ["Рішення", "Проголосуйте або виконайте дію, визначену режимом."],
-        ["Наслідки", "Сервер застосовує результат і готує наступний цикл."]
+        ["Голосування", "Виберіть дозволену ціль, перевірте її та натисніть «Підтвердити голос»."],
+        ["Підсумок", "Перегляньте рішення групи. Далі — новий раунд або фінал, якщо умови завершення виконані."]
       ];
-      return `<section class="rulebook-interactive-example" data-rulebook-example="phase-cycle"><header><span>Інтерактивний приклад</span><h4>Пройдіть цикл раунду</h4></header><div class="rulebook-example-tabs">${phases.map((item, index) => `<button type="button" data-rulebook-example-action="phase" data-phase-index="${index}" class="${index === 0 ? "is-active" : ""}">${index + 1}. ${escapeHtml(item[0])}</button>`).join("")}</div><p class="rulebook-example-output" data-rulebook-example-output>${escapeHtml(phases[0][1])}</p></section>`;
+      return `<section class="rulebook-interactive-example" data-rulebook-example="phase-cycle"><header><span>Інтерактивний приклад · проста класика</span><h4>Пройдіть цикл раунду</h4></header><div class="rulebook-example-tabs">${phases.map((item, index) => `<button type="button" data-rulebook-example-action="phase" data-phase-index="${index}" data-phase-description="${escapeHtml(item[1])}" class="${index === 0 ? "is-active" : ""}">${index + 1}. ${escapeHtml(item[0])}</button>`).join("")}</div><p class="rulebook-example-output" data-rulebook-example-output>${escapeHtml(phases[0][1])}</p></section>`;
     }
     if (page.id === "voting") {
       return `<section class="rulebook-interactive-example" data-rulebook-example="voting"><header><span>Навчальна симуляція</span><h4>П’ять умовних голосів</h4></header><p>Натискайте кандидатів, щоб подати послідовні голоси. Приклад не змінює партію.</p><div class="rulebook-vote-demo"><button type="button" data-rulebook-example-action="vote" data-candidate="А">Кандидат А <b data-vote-count="А">0</b></button><button type="button" data-rulebook-example-action="vote" data-candidate="Б">Кандидат Б <b data-vote-count="Б">0</b></button><button type="button" data-rulebook-example-action="vote" data-candidate="В">Кандидат В <b data-vote-count="В">0</b></button></div><p class="rulebook-example-output" data-rulebook-example-output>Подано 0 із 5 голосів.</p><button class="rulebook-example-reset" type="button" data-rulebook-example-action="reset-vote">Скинути приклад</button></section>`;
@@ -240,8 +247,8 @@
 
   const PAGE_VISUALS = Object.freeze({
     "title-page": ["bunker-overview.svg", "Схема підземного комплексу", "Командний зал, житловий модуль, медичний відсік і системи життєзабезпечення."],
-    "quick-overview": ["round-cycle.svg", "Основний цикл партії", "Послідовність фаз від розкриття до наслідків."],
-    "round-cycle": ["round-cycle.svg", "Цикл раунду", "П'ять послідовних фаз раунду."],
+    "quick-overview": ["round-cycle.svg", "Чотири кроки простої класики", "Розкриття, обговорення, голосування й підсумок раунду."],
+    "round-cycle": ["round-cycle.svg", "Цикл класичного раунду", "Чотири фази простої класики без кризи."],
     "voting": ["voting.svg", "Рішення ради", "Подання голосів, підрахунок і застосування результату."],
     "resources": ["resources.svg", "Панель ресурсів", "Окремі шкали води, енергії, медицини й моралі."],
     "session-recovery": ["recovery.svg", "Відновлення сеансу", "Запит, перевірка ведучого й одноразове отримання нового сеансу."]
@@ -259,7 +266,7 @@
     const file = safeVisualFilename(requestedFile);
     if (!file) return "";
     const pageClass = String(page?.id || "").replace(/[^a-z0-9-]/gu, "");
-    return `<figure class="rulebook-page-visual rulebook-page-visual-${escapeHtml(pageClass)}"><img src="/rulebook/assets/visuals/${escapeHtml(file)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+    return `<figure class="rulebook-page-visual rulebook-page-visual-${escapeHtml(pageClass)}"><img src="/rulebook/assets/visuals/${escapeHtml(file)}" alt="${escapeHtml(alt)}" width="640" height="190" loading="lazy" decoding="async"><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
   }
 
   function renderRuleChanges(model) {

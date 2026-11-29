@@ -57,13 +57,9 @@ function validateShape(priorities) {
 }
 async function advanceProceduralToRoundTwo(room) {
   await action(room, room, "next_phase"); // reveal -> discussion
-  await action(room, room, "next_phase"); // discussion -> event
+  await action(room, room, "next_phase"); // discussion -> elimination
   let current = await state(room);
-  assert.equal(current.game.phase, "event");
-  const choiceId = current.game.event.choices[0].id;
-  await action(room, room, "event_vote", { choiceId });
-  await action(room, room, "resolve_event");
-  await action(room, room, "next_phase"); // event -> elimination
+  assert.equal(current.game.phase, "elimination");
   await action(room, room, "next_phase"); // elimination -> round_end
   await action(room, room, "next_phase"); // round_end -> round 2
 }

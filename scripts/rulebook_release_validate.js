@@ -76,7 +76,7 @@ function validateRulebookRelease() {
   ];
   for (const marker of requiredCss) if (!css.includes(marker)) errors.push(`CSS не містить маркер адаптивного вміщення: ${marker}`);
 
-  for (const marker of ["PAGE_FIT_LEVELS", "fitPageToFrame", "fitVisiblePages", "data-fit-overflow"]) {
+  for (const marker of ["paginationApi.paginateRenderedPage", "fitPageToFrame", "fitVisiblePages", "data-leaf-overflow"]) {
     if (!shell.includes(marker)) errors.push(`Оболонка не містить механізм вміщення сторінки: ${marker}`);
   }
   if (!renderer.includes('loading="lazy"')) errors.push("Ілюстрації не мають lazy-loading.");

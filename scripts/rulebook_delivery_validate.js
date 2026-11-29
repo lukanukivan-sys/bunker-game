@@ -55,7 +55,7 @@ function validateRulebookDelivery() {
   if (!index.includes("rulebook/data/rulebook-fallback.js?stage=36-40")) errors.push("Offline fallback не підключено до index.html.");
   if (index.indexOf("rulebook-fallback.js") > index.indexOf("rulebook-loader.js")) errors.push("Offline fallback має завантажуватися до loader.");
   if (!shell.includes("Stable pages are updated only after the moving sheet has completed")) errors.push("Перегортання не заморожує стабільний розворот до завершення анімації.");
-  for (const marker of ["rulebook-turn-reveal", "measurePagePresentation", "copyPagePresentation"]) {
+  for (const marker of ["rulebook-turn-reveal", "paginationApi.paginateRenderedPage", "copyPagePresentation"]) {
     if (!shell.includes(marker)) errors.push(`Оболонка не містить захисту форматування: ${marker}.`);
   }
   if (/page-turn-(?:forward|backward)\.wav/u.test(audio)) errors.push("Модуль звуку все ще посилається на звук перегортання.");
