@@ -4,6 +4,14 @@
   "rulebookVersion": "0.8.0-rc.1",
   "entries": [
     {
+      "id": "simple-classic-chronological-reveals",
+      "date": "2026-11-29",
+      "type": "rule",
+      "title": "Проста класика й послідовні розкриття",
+      "summary": "У простій класиці після вільного розкриття й обговорення відразу відбувається голосування. Кризи, вплив і тиск залишені іншим режимам. Відкриті факти зберігають порядок вибору; фінальні подробиці можна розгорнути окремо.",
+      "pages": ["classic-mode", "first-round", "round-cycle", "final-report"]
+    },
+    {
       "id": "vote-draft-confirmation",
       "date": "2026-11-29",
       "type": "interface",

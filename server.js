@@ -557,7 +557,7 @@ function setOperationSupport(room, player, body) {
 const GAME_MODES = {
   classic: {
     id: "classic", name: "Класичний відбір",
-    description: "Соціальний відбір: розкриття характеристик, обговорення, одна криза та голосування за місце у сховищі.",
+    description: "Вільне розкриття характеристик, обговорення та голосування за місце у сховищі. Без криз, впливу й тиску на вибір.",
     hiddenRoles: false, elimination: true, operations: false, treatment: false, itemTrade: false, personalGoals: false, abilities: true, outsidePlay: false, endWhenCapacityReached: true
   },
   survival: {
@@ -628,7 +628,7 @@ const PHASE_DEFINITIONS = {
   final: { label: "Фінал", purpose: "Партію завершено." }
 };
 const MODE_PHASE_LOOPS = {
-  classic: ["reveal", "discussion", "event", "elimination", "round_end"],
+  classic: ["reveal", "discussion", "elimination", "round_end"],
   survival: ["planning", "operations", "event", "round_end"],
   factions: ["reveal", "negotiation", "intrigue", "elimination", "round_end"]
 };
@@ -758,6 +758,17 @@ function publicPhaseLoop(settingsOrRoom) {
   const features = modeConfig(settingsOrRoom);
   return phaseLoopFor(settingsOrRoom).map((code, index) => {
     const definition = { ...(PHASE_DEFINITIONS[code] || { label: code, purpose: "" }) };
+    if (isSimpleClassic(settingsOrRoom)) {
+      if (code === "reveal") definition.purpose = "Оберіть будь-які приховані характеристики в межах ліміту раунду.";
+      if (code === "elimination") {
+        definition.label = "Голосування";
+        definition.purpose = "Оберіть кандидата й рішення або залиште склад групи без змін. Підтвердьте свій голос.";
+      }
+      if (code === "round_end") {
+        definition.label = "Підсумок раунду";
+        definition.purpose = "Перегляньте рішення групи. Ведучий почне наступний раунд або відкриє фінал.";
+      }
+    }
     if (code === "operations") {
       const actions = [];
       if (features.operations) actions.push("експедицію та ремонт");
@@ -782,6 +793,10 @@ function isRoleActionPhase(room) {
   if (mode === "factions" || mode === "advanced") return phase === "intrigue";
   return isSocialPhase(phase);
 }
+function isSimpleClassic(settingsOrRoom) {
+  const settings = settingsOrRoom?.settings || settingsOrRoom || {};
+  return settings.mode === "classic" && settings.setting !== "detective" && settings.tutorialEnabled !== true;
+}
 function modeConfig(settingsOrRoom) {
   const settings = settingsOrRoom?.settings || settingsOrRoom || {};
   const base = GAME_MODES[settings.mode] || GAME_MODES.classic;
@@ -796,6 +811,7 @@ function publicModeFeatures(settingsOrRoom) {
   const modules = advancedModuleSummary(settingsOrRoom);
   return {
     mode: mode.id, modeName: mode.name, modeDescription: mode.description,
+    simpleClassic: isSimpleClassic(settingsOrRoom),
     hiddenRoles: mode.hiddenRoles, elimination: mode.elimination,
     operations: mode.operations, treatment: mode.treatment,
     itemTrade: mode.itemTrade, personalGoals: mode.personalGoals,
@@ -1047,7 +1063,7 @@ const REVEAL_RESOURCE_FOCUS = {
   morale: ["trait", "phobia", "relationship", "secret"]
 };
 function strategicRevealEnabled(room) {
-  return Boolean(room?.game && phaseLoopFor(room).includes("reveal") && room.settings.mode !== "survival");
+  return Boolean(room?.game && !isSimpleClassic(room) && phaseLoopFor(room).includes("reveal") && room.settings.mode !== "survival");
 }
 function strategicSensitiveKeys(room) {
   return characterKeysForRoom(room).filter((key) => STRATEGIC_REVEAL_SENSITIVE_KEYS.has(key));
@@ -3406,7 +3422,7 @@ function loadRooms() {
           const migratedRevealed = player.character.revealed || {};
           if (migratedRevealed.sex || migratedRevealed.genderIdentity || migratedRevealed.identity || migratedRevealed.parentalStatus || migratedRevealed.reproductiveStatus) migratedRevealed.demographicContext = true;
           if (migratedRevealed.attitudeToChildren || migratedRevealed.familyStatus) migratedRevealed.attitudeToChildren = true;
-          ["sex", "genderIdentity", "identity", "attitudeToChildren", "familyStatus", "parentalStatus", "reproductiveStatus"].forEach((key) => delete migratedRevealed[key]);
+          ["sex", "genderIdentity", "identity", "familyStatus", "parentalStatus", "reproductiveStatus"].forEach((key) => delete migratedRevealed[key]);
           if (room.settings.demographicsEnabled === false) { delete migratedRevealed.demographicContext; delete migratedRevealed.attitudeToChildren; }
           player.character.revealed = migratedRevealed;
         }
@@ -3417,12 +3433,13 @@ function loadRooms() {
         room.game.shelter.residentCapacity ||= estimateShelterResidentCapacity(room.game.shelter);
         room.game.discussionTimer ||= { durationSeconds: 300, remainingSeconds: 300, running: false, endsAt: null };
         room.game.features = publicModeFeatures(room.settings);
+        const resumeClassicVote = isSimpleClassic(room) && room.game.phase === "event";
         const validLoop = phaseLoopFor(room.settings);
         if (!validLoop.includes(room.game.phase) && room.game.phase !== "final") {
           const compatibility = {
             discussion: validLoop.includes("negotiation") ? "negotiation" : validLoop.includes("planning") ? "planning" : validLoop.includes("investigation") ? "investigation" : validLoop[0],
             reveal: validLoop[0],
-            event: validLoop.includes("intrigue") ? "intrigue" : validLoop.includes("event") ? "event" : validLoop[0]
+            event: isSimpleClassic(room) ? "elimination" : validLoop.includes("intrigue") ? "intrigue" : validLoop.includes("event") ? "event" : validLoop[0]
           };
           room.game.phase = compatibility[room.game.phase] || validLoop[0];
         }
@@ -3439,6 +3456,12 @@ function loadRooms() {
         room.game.reasonHistory ||= [];
         if (room.game.campaignLegacy === undefined) initializeCampaignLegacy(room, { migrated: true });
         ensureAutomationRuntime(room);
+        if (resumeClassicVote) {
+          room.game.event = null;
+          room.game.eventVotes = {};
+          enterPhase(room, "elimination");
+          room.game.log.push("Класичні правила оновлено: продовжуйте голосування без кризи.");
+        }
         ensureOperationSupport(room);
         room.game.scenarioPriorities ||= buildScenarioPriorities(room);
         validatePriorities(room.game.scenarioPriorities);
@@ -3475,8 +3498,10 @@ function publicPlayer(player, room) {
   const connected = !playerIsOffline(room, player);
   const revealed = {};
   if (player.character) {
-    for (const key of characterKeysForRoom(room)) {
-      if (player.character.revealed[key]) {
+    const available = new Set(characterKeysForRoom(room));
+    // JSON preserves insertion order: keep the order of all voluntary and forced reveals.
+    for (const key of Object.keys(player.character.revealed || {})) {
+      if (available.has(key) && player.character.revealed[key]) {
         revealed[key] = {
           value: player.character[key],
           description: player.character.descriptions?.[key] || describeCharacteristic(key, player.character[key])

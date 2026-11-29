@@ -130,8 +130,37 @@ async function testForms() {
   assert.equal(forms.joinForm.button.textContent, "Увійти");
 }
 
+function testRevealSelection() {
+  const context = vm.createContext({
+    pendingRevealKeys: [], pendingRevealContext: null,
+    state: { code: "ABC123", self: { id: "a", privateCharacter: { values: { health: "a", profession: "b", phobia: "c" }, revealed: {}, revealLimit: 2, revealsUsedRound: 0 } }, game: { round: 1, phase: "reveal" } }
+  });
+  vm.runInContext(clientFunction("syncPendingRevealKeys") + "\n" + clientFunction("updateRevealSelection") + "\n" + clientFunction("newlyRevealedKeys"), context);
+  context.syncPendingRevealKeys();
+  context.updateRevealSelection("phobia", true, 2);
+  context.updateRevealSelection("profession", true, 2);
+  assert.equal(context.updateRevealSelection("health", true, 2), false);
+  context.syncPendingRevealKeys();
+  assert.deepEqual([...context.pendingRevealKeys], ["phobia", "profession"], "Polling preserves click order, not catalogue order");
+  context.updateRevealSelection("phobia", false, 2);
+  context.updateRevealSelection("phobia", true, 2);
+  assert.deepEqual([...context.pendingRevealKeys], ["profession", "phobia"], "Reselecting appends to the reveal sequence");
+  context.state.self.privateCharacter.revealed.profession = true;
+  context.syncPendingRevealKeys();
+  assert.deepEqual([...context.pendingRevealKeys], ["phobia"]);
+  context.state.game.round = 2;
+  context.syncPendingRevealKeys();
+  assert.equal(context.pendingRevealKeys.length, 0);
+  const container = { dataset: {}, querySelectorAll: () => [{ dataset: { revealKey: "profession" } }] };
+  assert.equal(context.newlyRevealedKeys(container, "a", ["profession"]).size, 0, "Initial load does not animate old reveals");
+  assert.deepEqual([...context.newlyRevealedKeys(container, "a", ["profession", "phobia"])], ["phobia"]);
+  container.querySelectorAll = () => ["profession", "phobia"].map((revealKey) => ({ dataset: { revealKey } }));
+  assert.equal(context.newlyRevealedKeys(container, "a", ["profession", "phobia"]).size, 0, "Unchanged polls must not replay animation");
+}
+
 (async () => {
   await testVoting();
   await testForms();
+  testRevealSelection();
   console.log("Клієнтські регресії: контекст голосу, повторна спроба, соло-режим і захист форм перевірені.");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

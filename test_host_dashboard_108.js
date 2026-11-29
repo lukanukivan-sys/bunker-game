@@ -48,7 +48,7 @@ async function stop() {
   child.stderr.on("data", (chunk) => process.stderr.write(chunk));
   await ready();
 
-  const host = await api("/api/rooms/create", "POST", { name: "Host", mode: "classic", setting: "modern", capacity: 3, rounds: 3, revealsPerRound: 2, characterSetMode: "compact" });
+  const host = await api("/api/rooms/create", "POST", { name: "Host", mode: "advanced", advancedModules: [], setting: "modern", capacity: 3, rounds: 3, revealsPerRound: 2, characterSetMode: "compact" });
   const sessions = [host];
   for (let index = 2; index <= 4; index += 1) {
     const joined = await api("/api/rooms/join", "POST", { code: host.code, name: `P${index}` });

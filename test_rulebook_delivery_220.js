@@ -20,7 +20,8 @@ const delivery = validateRulebookDelivery();
 assert.deepEqual(delivery.errors, [], delivery.errors.join("\n"));
 assert.equal(runtime.rulebookVersion, "0.8.0-rc.1");
 assert.equal(model.versionHistory.current.rulebookVersion, runtime.rulebookVersion);
-assert.equal(model.ruleChanges.entries.length, 6);
+assert.equal(model.ruleChanges.entries.length, 7);
+assert(model.ruleChanges.entries.some((entry) => entry.id === "simple-classic-chronological-reveals" && entry.pages.includes("classic-mode")));
 assert(model.ruleChanges.entries.some((entry) => entry.id === "vote-draft-confirmation" && entry.pages.includes("voting")));
 
 const changesHtml = renderer.renderPage(model, model.getPage("rule-changes")).html;
